@@ -6,13 +6,37 @@ import {
   ScrollView,
   SafeAreaView,
   TouchableOpacity,
+  Alert,
 } from 'react-native';
 import { colors, spacing, typography, borderRadius } from '../theme/colors';
 import { Card } from '../components/Card';
 import { Button } from '../components/Button';
+import { useAuth } from '../context/AuthContext';
 
 export const VaultScreen = () => {
   const [selectedTab, setSelectedTab] = useState<'assets' | 'nfts'>('assets');
+  const { signOut, user } = useAuth();
+
+  const handleSignOut = () => {
+    Alert.alert(
+      'Sign Out',
+      'Are you sure you want to sign out?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Sign Out',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await signOut();
+            } catch (error) {
+              Alert.alert('Error', 'Failed to sign out');
+            }
+          },
+        },
+      ]
+    );
+  };
 
   const assets = [
     { symbol: 'ETH', name: 'Ethereum', amount: '2.5', value: '$4,250', change: 5.2 },
@@ -35,8 +59,20 @@ export const VaultScreen = () => {
       >
         {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.title}>Vault</Text>
-          <Text style={styles.subtitle}>Manage your digital assets</Text>
+          <View style={styles.headerContent}>
+            <View>
+              <Text style={styles.title}>Vault</Text>
+              <Text style={styles.subtitle}>Manage your digital assets</Text>
+            </View>
+            <TouchableOpacity onPress={handleSignOut} style={styles.signOutButton}>
+              <Text style={styles.signOutText}>Sign Out</Text>
+            </TouchableOpacity>
+          </View>
+          {user && (
+            <View style={styles.userInfo}>
+              <Text style={styles.welcomeText}>Welcome back, {user.name}!</Text>
+            </View>
+          )}
         </View>
 
         {/* Total Balance */}
@@ -213,6 +249,12 @@ const styles = StyleSheet.create({
   header: {
     padding: spacing.xl,
   },
+  headerContent: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: spacing.md,
+  },
   title: {
     ...typography.h1,
     color: colors.text.primary,
@@ -221,6 +263,27 @@ const styles = StyleSheet.create({
   subtitle: {
     ...typography.body,
     color: colors.text.secondary,
+  },
+  signOutButton: {
+    backgroundColor: colors.error + '20',
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: borderRadius.sm,
+  },
+  signOutText: {
+    ...typography.body,
+    color: colors.error,
+    fontWeight: '600',
+  },
+  userInfo: {
+    backgroundColor: colors.brand.accent + '10',
+    padding: spacing.md,
+    borderRadius: borderRadius.md,
+  },
+  welcomeText: {
+    ...typography.body,
+    color: colors.brand.accent,
+    fontWeight: '600',
   },
   section: {
     marginTop: spacing.lg,
