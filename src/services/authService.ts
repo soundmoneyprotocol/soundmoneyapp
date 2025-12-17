@@ -56,6 +56,27 @@ class AuthService {
       authUrl: 'https://soundcloud.com/connect',
       tokenUrl: 'https://api.soundcloud.com/oauth2/token',
     },
+    tiktok: {
+      clientId: process.env.EXPO_PUBLIC_TIKTOK_CLIENT_ID || '',
+      redirectUri: AuthSession.makeRedirectUri({ useProxy: true }),
+      scopes: ['user.info.basic'],
+      authUrl: 'https://www.tiktok.com/auth/authorize/',
+      tokenUrl: 'https://open-api.tiktok.com/oauth/access_token/',
+    },
+    twitter: {
+      clientId: process.env.EXPO_PUBLIC_TWITTER_CLIENT_ID || '',
+      redirectUri: AuthSession.makeRedirectUri({ useProxy: true }),
+      scopes: ['tweet.read', 'users.read'],
+      authUrl: 'https://twitter.com/i/oauth2/authorize',
+      tokenUrl: 'https://api.twitter.com/2/oauth2/token',
+    },
+    instagram: {
+      clientId: process.env.EXPO_PUBLIC_INSTAGRAM_CLIENT_ID || '',
+      redirectUri: AuthSession.makeRedirectUri({ useProxy: true }),
+      scopes: ['user_profile', 'user_media'],
+      authUrl: 'https://api.instagram.com/oauth/authorize',
+      tokenUrl: 'https://api.instagram.com/oauth/access_token',
+    },
   };
 
   async authenticateWithProvider(provider: string): Promise<AuthResult> {
@@ -109,17 +130,29 @@ class AuthService {
   private async exchangeCodeForToken(provider: string, code: string): Promise<AuthResult> {
     try {
       const config = this.configs[provider];
+
+      // Spotify requires client secret in token exchange
+      const bodyParams: Record<string, string> = {
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: config.redirectUri,
+        client_id: config.clientId,
+      };
+
+      // Add client secret for providers that require it
+      if (provider === 'spotify') {
+        const clientSecret = process.env.EXPO_PUBLIC_SPOTIFY_CLIENT_SECRET;
+        if (clientSecret) {
+          bodyParams.client_secret = clientSecret;
+        }
+      }
+
       const response = await fetch(config.tokenUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
         },
-        body: new URLSearchParams({
-          grant_type: 'authorization_code',
-          code,
-          redirect_uri: config.redirectUri,
-          client_id: config.clientId,
-        }).toString(),
+        body: new URLSearchParams(bodyParams).toString(),
       });
 
       const data = await response.json();
@@ -137,6 +170,9 @@ class AuthService {
   private async getUserInfo(provider: string, token: string): Promise<any> {
     try {
       let userInfoUrl = '';
+      let headers: Record<string, string> = {
+        Authorization: `Bearer ${token}`,
+      };
 
       switch (provider) {
         case 'spotify':
@@ -148,25 +184,64 @@ class AuthService {
         case 'soundcloud':
           userInfoUrl = 'https://api.soundcloud.com/me';
           break;
+        case 'tiktok':
+          userInfoUrl = 'https://open-api.tiktok.com/oauth/userinfo/';
+          headers = {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          };
+          break;
+        case 'twitter':
+          userInfoUrl = 'https://api.twitter.com/2/users/me?user.fields=profile_image_url';
+          break;
+        case 'instagram':
+          userInfoUrl = 'https://graph.instagram.com/me?fields=id,username,account_type,media_count';
+          break;
         default:
           return { id: 'unknown', email: '', name: 'User', provider };
       }
 
       const response = await fetch(userInfoUrl, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+        headers,
       });
 
       const userInfo = await response.json();
 
-      return {
-        id: userInfo.id || userInfo.sub || 'unknown',
-        email: userInfo.email || '',
-        name: userInfo.display_name || userInfo.name || userInfo.username || 'User',
-        avatar: userInfo.images?.[0]?.url || userInfo.picture || userInfo.avatar_url || '',
-        provider,
-      };
+      // Handle different response formats for each provider
+      switch (provider) {
+        case 'tiktok':
+          return {
+            id: userInfo.data?.user?.open_id || 'unknown',
+            email: '', // TikTok doesn't provide email in basic scope
+            name: userInfo.data?.user?.display_name || userInfo.data?.user?.username || 'TikTok User',
+            avatar: userInfo.data?.user?.avatar_url || '',
+            provider,
+          };
+        case 'twitter':
+          return {
+            id: userInfo.data?.id || 'unknown',
+            email: '', // Twitter API v2 requires special permission for email
+            name: userInfo.data?.name || userInfo.data?.username || 'Twitter User',
+            avatar: userInfo.data?.profile_image_url || '',
+            provider,
+          };
+        case 'instagram':
+          return {
+            id: userInfo.id || 'unknown',
+            email: '', // Instagram Basic Display doesn't provide email
+            name: userInfo.username || 'Instagram User',
+            avatar: '', // Instagram Basic Display doesn't provide profile picture in basic scope
+            provider,
+          };
+        default:
+          return {
+            id: userInfo.id || userInfo.sub || 'unknown',
+            email: userInfo.email || '',
+            name: userInfo.display_name || userInfo.name || userInfo.username || 'User',
+            avatar: userInfo.images?.[0]?.url || userInfo.picture || userInfo.avatar_url || '',
+            provider,
+          };
+      }
     } catch (error) {
       console.error('Failed to get user info:', error);
       return { id: 'unknown', email: '', name: 'User', provider };

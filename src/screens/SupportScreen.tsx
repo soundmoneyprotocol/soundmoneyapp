@@ -27,7 +27,11 @@ interface ExpandableSection {
   isExpanded: boolean;
 }
 
-export const SupportScreen = () => {
+interface SupportScreenProps {
+  navigation?: any;
+}
+
+export const SupportScreen: React.FC<SupportScreenProps> = ({ navigation }) => {
   const [expandableSections, setExpandableSections] = useState<ExpandableSection[]>([
     {
       id: 'earn',
@@ -61,9 +65,9 @@ export const SupportScreen = () => {
   const supportCategories = [
     {
       id: '1',
-      title: 'Account & Profile',
-      description: 'Manage your account settings, profile information, and privacy preferences',
-      icon: 'person-circle',
+      title: 'Streaming Payments',
+      description: 'Manage streaming token metadata, pools, and real-time payment flows',
+      icon: 'water',
       color: colors.brand.primary,
     },
     {
@@ -99,10 +103,19 @@ export const SupportScreen = () => {
     );
   };
 
+  const handleCategoryPress = (categoryId: string) => {
+    if (categoryId === '1') { // Streaming Payments
+      navigation?.navigate('StreamingPayments');
+    } else if (categoryId === '2') { // Payments & Earnings
+      navigation?.navigate('Earn');
+    }
+  };
+
   const renderSupportCategory = (category: any) => (
     <TouchableOpacity
       key={category.id}
       style={[styles.categoryCard, { backgroundColor: colors.background.card }]}
+      onPress={() => handleCategoryPress(category.id)}
     >
       <View style={[styles.categoryIcon, { backgroundColor: category.color }]}>
         <Ionicons name={category.icon as any} size={24} color={colors.background.primary} />
@@ -183,14 +196,20 @@ export const SupportScreen = () => {
 
         {/* Quick Actions */}
         <View style={styles.quickActions}>
-          <TouchableOpacity style={[styles.quickActionButton, { backgroundColor: colors.brand.accent }]}>
+          <TouchableOpacity
+            style={[styles.quickActionButton, { backgroundColor: colors.brand.accent }]}
+            onPress={() => navigation?.navigate('LiveChat')}
+          >
             <Ionicons name="chatbubble-ellipses" size={20} color={colors.background.primary} />
             <Text style={[styles.quickActionText, { color: colors.background.primary }]}>
               Live Chat
             </Text>
           </TouchableOpacity>
 
-          <TouchableOpacity style={[styles.quickActionButton, { backgroundColor: colors.background.card, borderWidth: 1, borderColor: colors.border.primary }]}>
+          <TouchableOpacity
+            style={[styles.quickActionButton, { backgroundColor: colors.background.card, borderWidth: 1, borderColor: colors.border.primary }]}
+            onPress={() => navigation?.navigate('LiveChatInbox')}
+          >
             <Ionicons name="mail" size={20} color={colors.text.primary} />
             <Text style={[styles.quickActionText, { color: colors.text.primary }]}>
               Email Us

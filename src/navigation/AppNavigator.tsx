@@ -5,10 +5,20 @@ import { createStackNavigator } from '@react-navigation/stack';
 import { colors, typography } from '../theme/colors';
 import { SubscribeScreen } from '../screens/SubscribeScreen';
 import { NewCoinScreen } from '../screens/NewCoinScreen';
+import { BezyScreen } from '../screens/BezyScreen';
 import { SupportScreen } from '../screens/SupportScreen';
 import { MoreScreen } from '../screens/MoreScreen';
 import { DarkProfileScreen } from '../screens/DarkProfileScreen';
 import { MusicGenresScreen } from '../screens/MusicGenresScreen';
+import { AllGenresScreen } from '../screens/AllGenresScreen';
+import { UploadMusicScreen } from '../screens/UploadMusicScreen';
+import { AnalyticsScreen } from '../screens/AnalyticsScreen';
+import { LiveEventsScreen } from '../screens/LiveEventsScreen';
+import { EarnScreen } from '../screens/EarnScreen';
+import { CreatorProgramScreen } from '../screens/CreatorProgramScreen';
+import { LiveChatScreen } from '../screens/LiveChatScreen';
+import { LiveChatInboxScreen } from '../screens/LiveChatInboxScreen';
+import { StreamingPaymentsScreen } from '../screens/StreamingPaymentsScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createStackNavigator();
@@ -19,6 +29,23 @@ const AccountStack = () => {
       <Stack.Screen name="AccountMain" component={MoreScreen} />
       <Stack.Screen name="DarkProfile" component={DarkProfileScreen} />
       <Stack.Screen name="MusicGenres" component={MusicGenresScreen} />
+      <Stack.Screen name="AllGenres" component={AllGenresScreen} />
+      <Stack.Screen name="UploadMusic" component={UploadMusicScreen} />
+      <Stack.Screen name="Analytics" component={AnalyticsScreen} />
+      <Stack.Screen name="LiveEvents" component={LiveEventsScreen} />
+      <Stack.Screen name="CreatorProgram" component={CreatorProgramScreen} />
+    </Stack.Navigator>
+  );
+};
+
+const SupportStack = () => {
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="SupportMain" component={SupportScreen} />
+      <Stack.Screen name="Earn" component={EarnScreen} />
+      <Stack.Screen name="LiveChat" component={LiveChatScreen} />
+      <Stack.Screen name="LiveChatInbox" component={LiveChatInboxScreen} />
+      <Stack.Screen name="StreamingPayments" component={StreamingPaymentsScreen} />
     </Stack.Navigator>
   );
 };
@@ -53,17 +80,17 @@ export const AppNavigator = () => {
           }}
         />
         <Tab.Screen
-          name="Coins"
-          component={NewCoinScreen}
+          name="Bezy"
+          component={BezyScreen}
           options={{
             tabBarIcon: ({ color }) => (
-              <TabIcon emoji="🪙" color={color} />
+              <TabIcon emoji="₿" color={color} />
             ),
           }}
         />
         <Tab.Screen
           name="Support"
-          component={SupportScreen}
+          component={SupportStack}
           options={{
             tabBarIcon: ({ color }) => (
               <TabIcon emoji="🛟" color={color} />

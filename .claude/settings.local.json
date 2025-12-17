@@ -13,7 +13,22 @@
       "Bash(git commit:*)",
       "Bash(git remote add:*)",
       "Bash(git push:*)",
-      "Bash(git branch:*)"
+      "Bash(git branch:*)",
+      "Bash(npm install:*)",
+      "Bash(npx expo install:*)",
+      "Bash(npx expo r:*)",
+      "Bash(xcrun simctl shutdown:*)",
+      "Bash(xcrun simctl erase:*)",
+      "Bash(xcrun simctl create:*)",
+      "Bash(xcrun simctl boot:*)",
+      "Bash(open:*)",
+      "Bash(xcrun simctl list:*)",
+      "Bash(xcrun simctl install EAE27183-CBD9-4A1D-8612-2EC064725DDF /Applications/Expo Go.app)",
+      "Bash(git clone:*)",
+      "Read(//private/tmp/soundmoney-reference/src/**)",
+      "WebFetch(domain:www.figma.com)",
+      "WebFetch(domain:github.com)",
+      "Bash(nano:*)"
     ],
     "deny": [],
     "ask": []

@@ -16,6 +16,9 @@ This implementation adds a comprehensive onboarding flow to the SoundMoney React
 - Apple Sign In
 - Google Sign In
 - SoundCloud integration
+- TikTok integration
+- Twitter/X integration
+- Instagram integration
 - Email/password authentication
 
 ✅ **Professional UI Components**
@@ -52,6 +55,15 @@ EXPO_PUBLIC_GOOGLE_CLIENT_ID=your_google_client_id
 
 # SoundCloud (https://soundcloud.com/you/apps)
 EXPO_PUBLIC_SOUNDCLOUD_CLIENT_ID=your_soundcloud_client_id
+
+# TikTok (https://developers.tiktok.com/)
+EXPO_PUBLIC_TIKTOK_CLIENT_ID=your_tiktok_client_id
+
+# Twitter/X (https://developer.twitter.com/en/portal/dashboard)
+EXPO_PUBLIC_TWITTER_CLIENT_ID=your_twitter_client_id
+
+# Instagram (https://developers.facebook.com/apps/)
+EXPO_PUBLIC_INSTAGRAM_CLIENT_ID=your_instagram_client_id
 ```
 
 ### 2. Social Media App Setup
@@ -80,6 +92,28 @@ EXPO_PUBLIC_SOUNDCLOUD_CLIENT_ID=your_soundcloud_client_id
 2. Create a new app
 3. Add redirect URI
 4. Copy the Client ID
+
+#### TikTok
+1. Go to [TikTok Developers](https://developers.tiktok.com/)
+2. Create a new app
+3. Configure Login Kit settings
+4. Add redirect URI
+5. Copy the Client Key
+
+#### Twitter/X
+1. Go to [Twitter Developer Portal](https://developer.twitter.com/en/portal/dashboard)
+2. Create a new app or project
+3. Enable OAuth 2.0 authentication
+4. Add redirect URIs
+5. Copy the Client ID
+
+#### Instagram
+1. Go to [Facebook Developers](https://developers.facebook.com/apps/)
+2. Create a new app
+3. Add Instagram Basic Display product
+4. Configure Instagram Basic Display settings
+5. Add redirect URIs
+6. Copy the Instagram App ID
 
 ### 3. Running the App
 

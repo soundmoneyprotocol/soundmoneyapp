@@ -16,6 +16,7 @@ import { useAuth } from '../context/AuthContext';
 
 interface MusicGenresScreenProps {
   navigation: any;
+  route?: any;
 }
 
 interface Genre {
@@ -45,7 +46,7 @@ interface PaymentStream {
   recipient: string;
 }
 
-export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation }) => {
+export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation, route }) => {
   const { user } = useAuth();
   const [selectedGenre, setSelectedGenre] = useState<string>('all');
   const [currentTrack, setCurrentTrack] = useState<Track | null>(null);
@@ -55,6 +56,13 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
     totalStreamed: '0',
     recipient: '',
   });
+
+  // Handle navigation params from AllGenres screen
+  useEffect(() => {
+    if (route?.params?.selectedGenreId) {
+      setSelectedGenre(route.params.selectedGenreId);
+    }
+  }, [route?.params?.selectedGenreId]);
 
   const handleBack = () => {
     // Stop any active streams before navigating back
@@ -236,7 +244,13 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
         { backgroundColor: colors.background.card },
         selectedGenre === item.id && { borderColor: item.color, borderWidth: 2 }
       ]}
-      onPress={() => setSelectedGenre(item.id)}
+      onPress={() => {
+        if (item.id === 'all') {
+          navigation.navigate('AllGenres');
+        } else {
+          setSelectedGenre(item.id);
+        }
+      }}
     >
       <View style={[styles.genreIcon, { backgroundColor: item.color }]}>
         <Text style={styles.genreEmoji}>{item.emoji}</Text>

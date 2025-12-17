@@ -16,7 +16,11 @@ import { colors, spacing, typography } from '../theme/colors';
 
 const { width } = Dimensions.get('window');
 
-export const NewCoinScreen = () => {
+interface NewCoinScreenProps {
+  navigation?: any;
+}
+
+export const NewCoinScreen: React.FC<NewCoinScreenProps> = ({ navigation }) => {
   const [showAnimations, setShowAnimations] = useState(true);
   const [includeNSFW, setIncludeNSFW] = useState(false);
   const [showOwned, setShowOwned] = useState(false);
@@ -185,9 +189,17 @@ export const NewCoinScreen = () => {
       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
         {/* Header */}
         <View style={styles.header}>
-          <Text style={[styles.title, { color: colors.text.primary }]}>
-            New Coins
-          </Text>
+          <View style={styles.headerTop}>
+            {navigation?.goBack && (
+              <TouchableOpacity style={styles.backButton} onPress={navigation.goBack}>
+                <Text style={styles.backButtonText}>←</Text>
+              </TouchableOpacity>
+            )}
+            <Text style={[styles.title, { color: colors.text.primary }]}>
+              New Coins
+            </Text>
+            <View style={styles.headerSpacer} />
+          </View>
 
           {/* Settings */}
           <View style={styles.settingsContainer}>
@@ -279,10 +291,33 @@ const styles = StyleSheet.create({
   header: {
     padding: spacing.lg,
   },
+  headerTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.lg,
+  },
+  backButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.background.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  backButtonText: {
+    fontSize: 20,
+    color: colors.text.primary,
+    fontWeight: '600',
+  },
+  headerSpacer: {
+    width: 40,
+  },
   title: {
     ...typography.h1,
-    marginBottom: spacing.lg,
     fontWeight: '700',
+    flex: 1,
+    textAlign: 'center',
   },
   settingsContainer: {
     gap: spacing.md,

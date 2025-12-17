@@ -105,6 +105,27 @@ export const SignInScreen: React.FC<SignInScreenProps> = ({
                 disabled={isLoading}
                 style={styles.soundcloudButton}
               />
+              <SocialButton
+                icon="🎬"
+                title="Continue with TikTok"
+                onPress={() => handleSocialSignIn('tiktok')}
+                disabled={isLoading}
+                style={styles.tiktokButton}
+              />
+              <SocialButton
+                icon="🐦"
+                title="Continue with Twitter"
+                onPress={() => handleSocialSignIn('twitter')}
+                disabled={isLoading}
+                style={styles.twitterButton}
+              />
+              <SocialButton
+                icon="📷"
+                title="Continue with Instagram"
+                onPress={() => handleSocialSignIn('instagram')}
+                disabled={isLoading}
+                style={styles.instagramButton}
+              />
             </View>
 
             <View style={styles.divider}>
@@ -275,6 +296,18 @@ const styles = StyleSheet.create({
   soundcloudButton: {
     backgroundColor: '#FF5500',
     borderColor: '#FF5500',
+  },
+  tiktokButton: {
+    backgroundColor: '#000000',
+    borderColor: '#000000',
+  },
+  twitterButton: {
+    backgroundColor: '#1DA1F2',
+    borderColor: '#1DA1F2',
+  },
+  instagramButton: {
+    backgroundColor: '#E4405F',
+    borderColor: '#E4405F',
   },
   disabledButton: {
     opacity: 0.6,
