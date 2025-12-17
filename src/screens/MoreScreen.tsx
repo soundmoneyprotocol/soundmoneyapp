@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -34,6 +34,12 @@ interface MoreScreenProps {
 
 export const MoreScreen: React.FC<MoreScreenProps> = ({ navigation }) => {
   const { signOut, user } = useAuth();
+
+  // State for toggle settings
+  const [notifications, setNotifications] = useState(true);
+  const [autoPlay, setAutoPlay] = useState(true);
+  const [highQuality, setHighQuality] = useState(false);
+  const [wifiOnly, setWifiOnly] = useState(true);
 
   const handleSignOut = async () => {
     Alert.alert(
@@ -85,32 +91,32 @@ export const MoreScreen: React.FC<MoreScreenProps> = ({ navigation }) => {
           subtitle: 'Receive updates about new music',
           emoji: '🔔',
           type: 'toggle',
-          value: true,
-          action: () => console.log('Toggle notifications'),
+          value: notifications,
+          action: () => setNotifications(!notifications),
         },
         {
           title: 'Auto-Play',
           subtitle: 'Automatically play similar music',
           emoji: '▶️',
           type: 'toggle',
-          value: true,
-          action: () => console.log('Toggle auto-play'),
+          value: autoPlay,
+          action: () => setAutoPlay(!autoPlay),
         },
         {
           title: 'High Quality Audio',
           subtitle: 'Use more data for better sound',
           emoji: '🎧',
           type: 'toggle',
-          value: false,
-          action: () => console.log('Toggle audio quality'),
+          value: highQuality,
+          action: () => setHighQuality(!highQuality),
         },
         {
           title: 'Download over Wi-Fi only',
           subtitle: 'Save mobile data usage',
           emoji: '📶',
           type: 'toggle',
-          value: true,
-          action: () => console.log('Toggle Wi-Fi downloads'),
+          value: wifiOnly,
+          action: () => setWifiOnly(!wifiOnly),
         },
       ],
     },

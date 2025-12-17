@@ -20,6 +20,7 @@ interface BezyScreenProps {
 export const BezyScreen: React.FC<BezyScreenProps> = ({ navigation }) => {
   const [showLaunchModal, setShowLaunchModal] = useState(false);
   const [showNewCoinScreen, setShowNewCoinScreen] = useState(false);
+  const [showBuyBezyModal, setShowBuyBezyModal] = useState(false);
 
   const handleLaunchToken = () => {
     setShowLaunchModal(true);
@@ -36,6 +37,14 @@ export const BezyScreen: React.FC<BezyScreenProps> = ({ navigation }) => {
 
   const handleBackFromNewCoin = () => {
     setShowNewCoinScreen(false);
+  };
+
+  const handleBuyBezy = () => {
+    setShowBuyBezyModal(true);
+  };
+
+  const handleCloseBuyBezy = () => {
+    setShowBuyBezyModal(false);
   };
 
   if (showNewCoinScreen) {
@@ -60,6 +69,14 @@ export const BezyScreen: React.FC<BezyScreenProps> = ({ navigation }) => {
               <Text style={styles.headerSubtitle}>Platform That's{'\n'}Easy Energy</Text>
             </View>
           </View>
+
+          {/* Buy Bezy Button - Top */}
+          <TouchableOpacity
+            style={styles.buyBezyButton}
+            onPress={handleBuyBezy}
+          >
+            <Text style={styles.buyBezyButtonText}>Buy BEZY</Text>
+          </TouchableOpacity>
         </View>
 
         {/* Token Stats */}
@@ -159,6 +176,16 @@ export const BezyScreen: React.FC<BezyScreenProps> = ({ navigation }) => {
             </View>
           </TouchableOpacity>
         </View>
+
+        {/* Buy Bezy Button - Bottom */}
+        <View style={styles.bottomButtonContainer}>
+          <TouchableOpacity
+            style={[styles.buyBezyButton, styles.buyBezyButtonBottom]}
+            onPress={handleBuyBezy}
+          >
+            <Text style={styles.buyBezyButtonText}>Buy BEZY</Text>
+          </TouchableOpacity>
+        </View>
       </ScrollView>
 
       {/* Launch Token Modal */}
@@ -203,6 +230,78 @@ export const BezyScreen: React.FC<BezyScreenProps> = ({ navigation }) => {
             <TouchableOpacity style={styles.modalActionButton} onPress={handleLaunchComplete}>
               <Text style={styles.modalActionText}>Launch Token on Warpcast</Text>
             </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Buy Bezy Modal */}
+      <Modal
+        visible={showBuyBezyModal}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={handleCloseBuyBezy}
+      >
+        <View style={styles.buyBezyModalOverlay}>
+          <View style={styles.buyBezyModalContent}>
+            {/* Modal Header */}
+            <View style={styles.buyBezyModalHeader}>
+              <Text style={styles.buyBezyModalTitle}>BEZY</Text>
+              <TouchableOpacity style={styles.buyBezyModalCloseButton} onPress={handleCloseBuyBezy}>
+                <Text style={styles.buyBezyModalCloseText}>✕</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Menu Items */}
+            <View style={styles.buyBezyMenuSection}>
+              <TouchableOpacity style={styles.buyBezyMenuItem}>
+                <Text style={styles.buyBezyMenuText}>Protocol</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.buyBezyMenuItem}>
+                <Text style={styles.buyBezyMenuText}>Token Sale</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.buyBezyMenuItem}>
+                <Text style={styles.buyBezyMenuText}>Community</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.buyBezyMenuItem}>
+                <Text style={styles.buyBezyMenuText}>Creators</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Language Selector */}
+            <View style={styles.languageSection}>
+              <TouchableOpacity style={styles.languageSelector}>
+                <Text style={styles.languageText}>English</Text>
+                <Text style={styles.languageArrow}>›</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Marketing Content */}
+            <View style={styles.marketingSection}>
+              <Text style={styles.marketingTitle}>A Social Token</Text>
+              <Text style={styles.marketingSubtitle}>Platform That's Easy Breezy</Text>
+            </View>
+
+            {/* Token Sale Progress */}
+            <View style={styles.tokenSaleSection}>
+              <View style={styles.progressContainer}>
+                <Text style={styles.progressTitle}>Token Sale Progress</Text>
+                <View style={styles.progressBar}>
+                  <View style={[styles.progressFill, { width: '20%' }]} />
+                </View>
+                <View style={styles.progressStats}>
+                  <Text style={styles.progressText}>20% Sold</Text>
+                  <Text style={styles.progressText}>23 Million Tokens</Text>
+                </View>
+              </View>
+            </View>
+
+            {/* Buy BEZY Button */}
+            <TouchableOpacity style={styles.buyBezyMainButton}>
+              <Text style={styles.buyBezyMainButtonText}>Buy BEZY</Text>
+            </TouchableOpacity>
+
+            {/* Stripe Info */}
+            <Text style={styles.stripeInfo}>Payments powered by Stripe</Text>
           </View>
         </View>
       </Modal>
@@ -370,6 +469,24 @@ const styles = StyleSheet.create({
   socialSection: {
     paddingHorizontal: spacing.xl,
   },
+  buyBezyButton: {
+    backgroundColor: colors.brand.orange,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  buyBezyButtonBottom: {
+    marginTop: spacing.lg,
+  },
+  buyBezyButtonText: {
+    ...typography.body,
+    color: colors.background.primary,
+    fontWeight: '700',
+  },
+  bottomButtonContainer: {
+    paddingHorizontal: spacing.xl,
+  },
   socialTitle: {
     ...typography.h3,
     color: colors.text.primary,
@@ -478,5 +595,155 @@ const styles = StyleSheet.create({
     ...typography.body,
     color: colors.background.primary,
     fontWeight: '700',
+  },
+  // Buy Bezy Modal Styles
+  buyBezyModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.8)',
+    justifyContent: 'flex-end',
+  },
+  buyBezyModalContent: {
+    backgroundColor: colors.background.primary,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    maxHeight: '90%',
+    paddingBottom: spacing.xxl,
+  },
+  buyBezyModalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: spacing.xl,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border.primary,
+  },
+  buyBezyModalTitle: {
+    ...typography.h2,
+    color: colors.text.primary,
+    fontWeight: '800',
+    letterSpacing: 2,
+  },
+  buyBezyModalCloseButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.background.tertiary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  buyBezyModalCloseText: {
+    color: colors.text.primary,
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  buyBezyMenuSection: {
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.lg,
+  },
+  buyBezyMenuItem: {
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border.primary,
+  },
+  buyBezyMenuText: {
+    ...typography.body,
+    color: colors.text.primary,
+    fontWeight: '500',
+  },
+  languageSection: {
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.md,
+  },
+  languageSelector: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: colors.background.card,
+    padding: spacing.md,
+    borderRadius: 8,
+  },
+  languageText: {
+    ...typography.body,
+    color: colors.text.primary,
+    fontWeight: '500',
+  },
+  languageArrow: {
+    ...typography.body,
+    color: colors.text.secondary,
+    fontWeight: '300',
+  },
+  marketingSection: {
+    alignItems: 'center',
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.xl,
+  },
+  marketingTitle: {
+    ...typography.h3,
+    color: colors.text.primary,
+    fontWeight: '600',
+    marginBottom: spacing.xs,
+  },
+  marketingSubtitle: {
+    ...typography.h2,
+    color: colors.text.primary,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  tokenSaleSection: {
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.lg,
+  },
+  progressContainer: {
+    backgroundColor: colors.background.card,
+    padding: spacing.lg,
+    borderRadius: 12,
+  },
+  progressTitle: {
+    ...typography.body,
+    color: colors.text.primary,
+    fontWeight: '600',
+    marginBottom: spacing.md,
+    textAlign: 'center',
+  },
+  progressBar: {
+    height: 8,
+    backgroundColor: colors.background.tertiary,
+    borderRadius: 4,
+    marginBottom: spacing.sm,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    backgroundColor: colors.brand.accent,
+    borderRadius: 4,
+  },
+  progressStats: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  progressText: {
+    ...typography.caption,
+    color: colors.text.secondary,
+    fontWeight: '500',
+  },
+  buyBezyMainButton: {
+    backgroundColor: colors.brand.accent,
+    marginHorizontal: spacing.xl,
+    paddingVertical: spacing.lg,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginBottom: spacing.md,
+  },
+  buyBezyMainButtonText: {
+    ...typography.body,
+    color: colors.background.primary,
+    fontWeight: '700',
+    fontSize: 18,
+  },
+  stripeInfo: {
+    ...typography.caption,
+    color: colors.text.secondary,
+    textAlign: 'center',
+    marginHorizontal: spacing.xl,
   },
 });

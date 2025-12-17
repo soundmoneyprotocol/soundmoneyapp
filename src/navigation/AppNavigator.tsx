@@ -71,7 +71,7 @@ export const AppNavigator = () => {
         }}
       >
         <Tab.Screen
-          name="Subscribe"
+          name="Seasons"
           component={SubscribeScreen}
           options={{
             tabBarIcon: ({ color }) => (
