@@ -1,0 +1,328 @@
+import React from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  SafeAreaView,
+  TouchableOpacity,
+  ScrollView,
+  Alert,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { colors, spacing, typography } from '../theme/colors';
+import { useAuth } from '../context/AuthContext';
+
+interface DarkProfileScreenProps {
+  navigation: any;
+}
+
+interface MenuItem {
+  id: string;
+  title: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  action: () => void;
+  isDangerous?: boolean;
+}
+
+export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation }) => {
+  const { user, signOut } = useAuth();
+
+  const handleBack = () => {
+    navigation.goBack();
+  };
+
+  const handleSignOut = () => {
+    Alert.alert(
+      'Sign Out',
+      'Are you sure you want to sign out?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Sign Out', style: 'destructive', onPress: signOut }
+      ]
+    );
+  };
+
+  const menuItems: MenuItem[] = [
+    {
+      id: 'dashboard',
+      title: 'Dashboard',
+      icon: 'grid-outline',
+      action: () => console.log('Navigate to Dashboard'),
+    },
+    {
+      id: 'blog',
+      title: 'Blog',
+      icon: 'document-text-outline',
+      action: () => console.log('Navigate to Blog'),
+    },
+    {
+      id: 'faq',
+      title: 'FAQ',
+      icon: 'help-circle-outline',
+      action: () => console.log('Navigate to FAQ'),
+    },
+    {
+      id: 'profile',
+      title: 'My Profile',
+      icon: 'person-outline',
+      action: () => console.log('Navigate to My Profile'),
+    },
+    {
+      id: 'nfts',
+      title: 'My NFTs',
+      icon: 'albums-outline',
+      action: () => console.log('Navigate to My NFTs'),
+    },
+    {
+      id: 'drops',
+      title: 'My Drops',
+      icon: 'gift-outline',
+      action: () => console.log('Navigate to My Drops'),
+    },
+    {
+      id: 'activity',
+      title: 'Activity',
+      icon: 'time-outline',
+      action: () => console.log('Navigate to Activity'),
+    },
+    {
+      id: 'wallets',
+      title: 'Connected Wallets',
+      icon: 'wallet-outline',
+      action: () => console.log('Navigate to Connected Wallets'),
+    },
+    {
+      id: 'notifications',
+      title: 'Notifications',
+      icon: 'notifications-outline',
+      action: () => console.log('Navigate to Notifications'),
+    },
+    {
+      id: 'signout',
+      title: 'Sign Out',
+      icon: 'log-out-outline',
+      action: handleSignOut,
+      isDangerous: true,
+    },
+  ];
+
+  return (
+    <SafeAreaView style={styles.container}>
+      {/* Header */}
+      <View style={styles.header}>
+        <TouchableOpacity onPress={handleBack} style={styles.backButton}>
+          <Ionicons name="close" size={24} color={colors.text.primary} />
+        </TouchableOpacity>
+
+        {/* SoundMoney Logo */}
+        <View style={styles.logoContainer}>
+          <View style={styles.logo}>
+            <Text style={styles.logoText}>$</Text>
+          </View>
+        </View>
+      </View>
+
+      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+        {/* User Profile Section */}
+        <View style={styles.userSection}>
+          <View style={styles.userAvatar}>
+            <Text style={styles.userAvatarText}>
+              {user?.name?.charAt(0) || user?.email?.charAt(0) || 'S'}
+            </Text>
+          </View>
+          <View style={styles.userInfo}>
+            <Text style={styles.userName}>
+              {user?.name || 'Solarah'}
+            </Text>
+            <TouchableOpacity style={styles.userToggle}>
+              <Ionicons name="chevron-up" size={16} color={colors.text.secondary} />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Menu Items */}
+        <View style={styles.menuContainer}>
+          {menuItems.map((item) => (
+            <TouchableOpacity
+              key={item.id}
+              style={[
+                styles.menuItem,
+                item.isDangerous && styles.dangerousMenuItem
+              ]}
+              onPress={item.action}
+            >
+              <View style={styles.menuItemIcon}>
+                <Ionicons
+                  name={item.icon}
+                  size={20}
+                  color={item.isDangerous ? colors.error : colors.text.primary}
+                />
+              </View>
+              <Text style={[
+                styles.menuItemText,
+                item.isDangerous && styles.dangerousMenuText
+              ]}>
+                {item.title}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {/* Wallet Address */}
+        <View style={styles.walletSection}>
+          <View style={styles.walletItem}>
+            <View style={styles.walletIcon}>
+              <View style={styles.walletIconCircle}>
+                <Text style={styles.walletIconText}>◉</Text>
+              </View>
+            </View>
+            <View style={styles.walletInfo}>
+              <Text style={styles.walletAddress}>0x2d16...e309</Text>
+              <TouchableOpacity>
+                <Ionicons name="chevron-down" size={16} color={colors.text.secondary} />
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#1a1a1a', // Dark background matching the Figma design
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: spacing.lg,
+    borderBottomWidth: 1,
+    borderBottomColor: '#2a2a2a',
+  },
+  backButton: {
+    padding: spacing.sm,
+    marginLeft: -spacing.sm,
+  },
+  logoContainer: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  logo: {
+    width: 32,
+    height: 32,
+    backgroundColor: colors.brand.accent,
+    borderRadius: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logoText: {
+    color: colors.background.primary,
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  content: {
+    flex: 1,
+  },
+  userSection: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: spacing.lg,
+    borderBottomWidth: 1,
+    borderBottomColor: '#2a2a2a',
+    marginBottom: spacing.lg,
+  },
+  userAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.brand.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: spacing.md,
+  },
+  userAvatarText: {
+    color: colors.background.primary,
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  userInfo: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  userName: {
+    color: colors.text.primary,
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  userToggle: {
+    padding: spacing.xs,
+  },
+  menuContainer: {
+    paddingHorizontal: spacing.lg,
+  },
+  menuItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: '#2a2a2a',
+  },
+  dangerousMenuItem: {
+    borderBottomColor: 'transparent',
+  },
+  menuItemIcon: {
+    width: 24,
+    alignItems: 'center',
+    marginRight: spacing.md,
+  },
+  menuItemText: {
+    color: colors.text.primary,
+    fontSize: 16,
+    fontWeight: '400',
+  },
+  dangerousMenuText: {
+    color: colors.error,
+  },
+  walletSection: {
+    marginTop: spacing.xl,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.xl,
+  },
+  walletItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: spacing.md,
+  },
+  walletIcon: {
+    marginRight: spacing.md,
+  },
+  walletIconCircle: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.brand.yellow,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  walletIconText: {
+    color: colors.background.primary,
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  walletInfo: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  walletAddress: {
+    color: colors.text.primary,
+    fontSize: 14,
+    fontFamily: 'monospace',
+  },
+});

@@ -1,13 +1,27 @@
 import React from 'react';
 import { Text } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { createStackNavigator } from '@react-navigation/stack';
 import { colors, typography } from '../theme/colors';
-import { HomeScreen } from '../screens/HomeScreen';
-import { DashboardScreen } from '../screens/DashboardScreen';
-import { AudienceScreen } from '../screens/AudienceScreen';
-import { VaultScreen } from '../screens/VaultScreen';
+import { SubscribeScreen } from '../screens/SubscribeScreen';
+import { NewCoinScreen } from '../screens/NewCoinScreen';
+import { SupportScreen } from '../screens/SupportScreen';
+import { MoreScreen } from '../screens/MoreScreen';
+import { DarkProfileScreen } from '../screens/DarkProfileScreen';
+import { MusicGenresScreen } from '../screens/MusicGenresScreen';
 
 const Tab = createBottomTabNavigator();
+const Stack = createStackNavigator();
+
+const AccountStack = () => {
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="AccountMain" component={MoreScreen} />
+      <Stack.Screen name="DarkProfile" component={DarkProfileScreen} />
+      <Stack.Screen name="MusicGenres" component={MusicGenresScreen} />
+    </Stack.Navigator>
+  );
+};
 
 export const AppNavigator = () => {
   return (
@@ -30,38 +44,38 @@ export const AppNavigator = () => {
         }}
       >
         <Tab.Screen
-          name="Home"
-          component={HomeScreen}
+          name="Subscribe"
+          component={SubscribeScreen}
           options={{
             tabBarIcon: ({ color }) => (
-              <TabIcon emoji="🏠" color={color} />
+              <TabIcon emoji="⭐" color={color} />
             ),
           }}
         />
         <Tab.Screen
-          name="Dashboard"
-          component={DashboardScreen}
+          name="Coins"
+          component={NewCoinScreen}
           options={{
             tabBarIcon: ({ color }) => (
-              <TabIcon emoji="📊" color={color} />
+              <TabIcon emoji="🪙" color={color} />
             ),
           }}
         />
         <Tab.Screen
-          name="Audience"
-          component={AudienceScreen}
+          name="Support"
+          component={SupportScreen}
           options={{
             tabBarIcon: ({ color }) => (
-              <TabIcon emoji="👥" color={color} />
+              <TabIcon emoji="🛟" color={color} />
             ),
           }}
         />
         <Tab.Screen
-          name="Vault"
-          component={VaultScreen}
+          name="Account"
+          component={AccountStack}
           options={{
             tabBarIcon: ({ color }) => (
-              <TabIcon emoji="🏦" color={color} />
+              <TabIcon emoji="👤" color={color} />
             ),
           }}
         />
