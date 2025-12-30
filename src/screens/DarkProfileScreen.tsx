@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -11,6 +11,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, typography } from '../theme/colors';
 import { useAuth } from '../context/AuthContext';
+import { MyUploadsModal } from '../components/MyUploadsModal';
 
 interface DarkProfileScreenProps {
   navigation: any;
@@ -26,6 +27,7 @@ interface MenuItem {
 
 export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation }) => {
   const { user, signOut } = useAuth();
+  const [uploadsModalVisible, setUploadsModalVisible] = useState(false);
 
   const handleBack = () => {
     navigation.goBack();
@@ -68,10 +70,10 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
       action: () => console.log('Navigate to My Profile'),
     },
     {
-      id: 'nfts',
-      title: 'My NFTs',
-      icon: 'albums-outline',
-      action: () => console.log('Navigate to My NFTs'),
+      id: 'uploads',
+      title: 'My Uploads',
+      icon: 'cloud-upload-outline',
+      action: () => setUploadsModalVisible(true),
     },
     {
       id: 'drops',
@@ -185,6 +187,12 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
           </View>
         </View>
       </ScrollView>
+
+      {/* My Uploads Modal */}
+      <MyUploadsModal
+        visible={uploadsModalVisible}
+        onClose={() => setUploadsModalVisible(false)}
+      />
     </SafeAreaView>
   );
 };

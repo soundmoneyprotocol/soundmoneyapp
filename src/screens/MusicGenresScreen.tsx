@@ -13,6 +13,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, typography } from '../theme/colors';
 import { useAuth } from '../context/AuthContext';
+import { useMusicLibrary, UserTrack } from '../hooks/useMusicLibrary';
+import { ImportMusicModal } from '../components/ImportMusicModal';
 
 interface MusicGenresScreenProps {
   navigation: any;
@@ -34,22 +36,25 @@ interface Track {
   artist: string;
   genre: string;
   duration: string;
-  streamPrice: string; // SMC per second
+  streamPrice: string; // BZY per second
   coverArt: string;
   isPlaying: boolean;
+  isImported?: boolean; // Flag for user-imported tracks
 }
 
 interface PaymentStream {
   isActive: boolean;
-  flowRate: string; // SMC per second
+  flowRate: string; // BZY per second
   totalStreamed: string;
   recipient: string;
 }
 
 export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation, route }) => {
   const { user } = useAuth();
+  const { tracks: userTracks, loading: tracksLoading, refreshTracks, getTracksByGenre } = useMusicLibrary();
   const [selectedGenre, setSelectedGenre] = useState<string>('all');
   const [currentTrack, setCurrentTrack] = useState<Track | null>(null);
+  const [importModalVisible, setImportModalVisible] = useState(false);
   const [paymentStream, setPaymentStream] = useState<PaymentStream>({
     isActive: false,
     flowRate: '0',
@@ -166,12 +171,79 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
     },
   ];
 
+  // Convert UserTrack to Track format for display compatibility
+  const convertUserTrackToTrack = (userTrack: UserTrack): Track => ({
+    id: userTrack.id,
+    title: userTrack.title,
+    artist: userTrack.artist,
+    genre: userTrack.genre || 'imported',
+    duration: formatDuration(userTrack.duration_seconds),
+    streamPrice: '0.0015', // BZY per second for imported tracks
+    coverArt: '🎵', // Default emoji for imported tracks
+    isPlaying: false,
+    isImported: true, // Flag to identify imported tracks
+  });
+
+  // Helper function to format duration from seconds to MM:SS
+  const formatDuration = (seconds: number): string => {
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = seconds % 60;
+    return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
+  };
+
+  // Combine sample tracks with user imported tracks
+  const getAllTracks = (): Track[] => {
+    const convertedUserTracks = userTracks.map(convertUserTrackToTrack);
+
+    if (selectedGenre === 'all') {
+      return [...convertedUserTracks, ...sampleTracks];
+    } else if (selectedGenre === 'imported') {
+      return convertedUserTracks;
+    } else {
+      // Filter by genre for both user tracks and sample tracks
+      const filteredUserTracks = convertedUserTracks.filter(track =>
+        track.genre === selectedGenre
+      );
+      const filteredSampleTracks = sampleTracks.filter(track =>
+        track.genre === selectedGenre
+      );
+      return [...filteredUserTracks, ...filteredSampleTracks];
+    }
+  };
+
+  // Update genre list to include imported tracks count
+  const getUpdatedGenres = (): Genre[] => {
+    const importedGenre: Genre = {
+      id: 'imported',
+      name: 'My Music',
+      emoji: '📱',
+      color: colors.brand.purple,
+      trackCount: userTracks.length,
+      description: 'Your imported tracks',
+    };
+
+    return [
+      {
+        ...genres[0], // 'all' genre
+        trackCount: genres[0].trackCount + userTracks.length,
+      },
+      importedGenre,
+      ...genres.slice(1), // Other genres
+    ];
+  };
+
+  const handleImportComplete = () => {
+    setImportModalVisible(false);
+    refreshTracks();
+    Alert.alert('Success', 'Music files imported successfully!');
+  };
+
   const startPaymentStream = async (track: Track) => {
     try {
       // TODO: Integrate with @superfluid-finance/sdk-core
       // This is where we'll create a real-time payment stream to the artist
       console.log(`Starting payment stream for track: ${track.title}`);
-      console.log(`Flow rate: ${track.streamPrice} SMC/second to ${track.artist}`);
+      console.log(`Flow rate: ${track.streamPrice} BZY/second to ${track.artist}`);
 
       // Mock implementation - replace with actual Superfluid integration
       setPaymentStream({
@@ -196,7 +268,7 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
     try {
       if (paymentStream.isActive) {
         console.log('Stopping payment stream');
-        console.log(`Total streamed: ${paymentStream.totalStreamed} SMC`);
+        console.log(`Total streamed: ${paymentStream.totalStreamed} BZY`);
 
         // TODO: Stop the Superfluid stream
         setPaymentStream({
@@ -233,9 +305,6 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
     }, 1000); // Update every second
   };
 
-  const filteredTracks = selectedGenre === 'all'
-    ? sampleTracks
-    : sampleTracks.filter(track => track.genre === selectedGenre);
 
   const renderGenreCard = ({ item }: { item: Genre }) => (
     <TouchableOpacity
@@ -304,7 +373,7 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
             {item.duration}
           </Text>
           <Text style={[styles.streamPrice, { color: colors.brand.accent }]}>
-            {item.streamPrice} SMC/sec
+            {item.streamPrice} BZY/sec
           </Text>
         </View>
       </View>
@@ -329,8 +398,11 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
         <Text style={[styles.headerTitle, { color: colors.text.primary }]}>
           Music Genres
         </Text>
-        <TouchableOpacity style={styles.searchButton}>
-          <Ionicons name="search" size={24} color={colors.text.primary} />
+        <TouchableOpacity
+          style={styles.importButton}
+          onPress={() => setImportModalVisible(true)}
+        >
+          <Ionicons name="add-circle" size={24} color={colors.brand.accent} />
         </TouchableOpacity>
       </View>
 
@@ -342,7 +414,7 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
               ⚡ Streaming to {paymentStream.recipient}
             </Text>
             <Text style={[styles.streamAmount, { color: colors.background.primary }]}>
-              {paymentStream.totalStreamed} SMC • {paymentStream.flowRate}/sec
+              {paymentStream.totalStreamed} BZY • {paymentStream.flowRate}/sec
             </Text>
           </View>
           <TouchableOpacity onPress={stopPaymentStream} style={styles.stopButton}>
@@ -358,7 +430,7 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
             Browse Genres
           </Text>
           <FlatList
-            data={genres}
+            data={getUpdatedGenres()}
             renderItem={renderGenreCard}
             keyExtractor={(item) => item.id}
             horizontal
@@ -371,15 +443,17 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
         <View style={styles.tracksSection}>
           <View style={styles.tracksHeader}>
             <Text style={[styles.sectionTitle, { color: colors.text.primary }]}>
-              {selectedGenre === 'all' ? 'All Tracks' : genres.find(g => g.id === selectedGenre)?.name}
+              {selectedGenre === 'all' ? 'All Tracks' :
+               selectedGenre === 'imported' ? 'My Music' :
+               getUpdatedGenres().find(g => g.id === selectedGenre)?.name}
             </Text>
             <Text style={[styles.trackCount, { color: colors.text.secondary }]}>
-              {filteredTracks.length} tracks
+              {getAllTracks().length} tracks
             </Text>
           </View>
 
           <FlatList
-            data={filteredTracks}
+            data={getAllTracks()}
             renderItem={renderTrackItem}
             keyExtractor={(item) => item.id}
             scrollEnabled={false}
@@ -400,6 +474,13 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
           </View>
         </View>
       </ScrollView>
+
+      {/* Import Music Modal */}
+      <ImportMusicModal
+        visible={importModalVisible}
+        onClose={() => setImportModalVisible(false)}
+        onImportComplete={handleImportComplete}
+      />
     </SafeAreaView>
   );
 };
@@ -424,7 +505,7 @@ const styles = StyleSheet.create({
     ...typography.h2,
     fontWeight: '700',
   },
-  searchButton: {
+  importButton: {
     padding: spacing.sm,
     marginRight: -spacing.sm,
   },
