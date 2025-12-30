@@ -73,13 +73,13 @@ export const SubscribeScreen = () => {
     {
       title: 'Subscribers',
       subtitle: 'Subscribers',
-      description: 'Pay with real-time subscription streams to access exclusive creators and content, and earn $SMC every second you\'re subscribed.',
+      description: 'Pay with real-time subscription streams to access exclusive creators and content, and earn $BZY every second you\'re subscribed.',
       iconName: 'people-circle' as keyof typeof Ionicons.glyphMap,
     },
     {
       title: 'Stakeholders',
       subtitle: 'Stakeholders',
-      description: 'Stake $SMC on your favorite creators to earn a revenue share of their subscription income.',
+      description: 'Stake $BZY on your favorite creators to earn a revenue share of their subscription income.',
       iconName: 'diamond' as keyof typeof Ionicons.glyphMap,
     },
   ];

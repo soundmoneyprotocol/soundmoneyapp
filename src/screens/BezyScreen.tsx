@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -7,11 +7,17 @@ import {
   TouchableOpacity,
   Modal,
   Dimensions,
+  Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors, spacing, typography } from '../theme/colors';
 import { NewCoinScreen } from './NewCoinScreen';
+import { useBlockchain } from '../hooks/useBlockchain';
+import { useCurrentUser, useBezyPrice, useBezyBalance, useHealthCheck } from '../hooks/useApi';
+import { useSolanaBurnAirdrop } from '../hooks/useSolana';
+import { StripePaymentModal } from '../components/StripePaymentModal';
 
 interface BezyScreenProps {
   navigation?: any;
@@ -21,6 +27,51 @@ export const BezyScreen: React.FC<BezyScreenProps> = ({ navigation }) => {
   const [showLaunchModal, setShowLaunchModal] = useState(false);
   const [showNewCoinScreen, setShowNewCoinScreen] = useState(false);
   const [showBuyBezyModal, setShowBuyBezyModal] = useState(false);
+  const [showStripeModal, setShowStripeModal] = useState(false);
+  const [purchaseAmount, setPurchaseAmount] = useState('100');
+
+  // Blockchain integration
+  const {
+    wallet,
+    connectWallet,
+    disconnectWallet,
+    createStream,
+    streams,
+    analytics,
+    loading: blockchainLoading,
+    error: blockchainError
+  } = useBlockchain();
+
+  // Backend API integration
+  const { user, loading: userLoading } = useCurrentUser();
+  const { data: bezyPrice, loading: priceLoading } = useBezyPrice();
+  const { data: bezyBalance, loading: balanceLoading, refetch: refetchBalance } = useBezyBalance(user?.id);
+  const { isHealthy } = useHealthCheck();
+
+  // Solana burn/airdrop integration
+  const {
+    solanaWallet,
+    connecting: connectingSolana,
+    connectSolanaWallet,
+    disconnectSolanaWallet,
+    processing: processingBurnAirdrop,
+    lastResult: burnAirdropResult,
+    initiateBurnAirdrop,
+    clearBurnAirdropResult,
+    eligible: burnEligible,
+    currentBalance: sagaBalance,
+    requiredBalance,
+    eligibilityMessage,
+    checkingEligibility,
+    refetchEligibility,
+    error: burnAirdropError
+  } = useSolanaBurnAirdrop(wallet?.address);
+
+  useEffect(() => {
+    // Initialize blockchain service when component mounts
+    console.log('🔗 BezyScreen: Blockchain service available');
+    console.log('💼 Wallet status:', { connected: wallet.connected, address: wallet.address });
+  }, [wallet]);
 
   const handleLaunchToken = () => {
     setShowLaunchModal(true);
@@ -39,12 +90,146 @@ export const BezyScreen: React.FC<BezyScreenProps> = ({ navigation }) => {
     setShowNewCoinScreen(false);
   };
 
-  const handleBuyBezy = () => {
-    setShowBuyBezyModal(true);
+  const handleBuyBezy = async () => {
+    // Check if user is authenticated
+    if (!user) {
+      Alert.alert(
+        'Login Required',
+        'Please log in to buy BEZY tokens.',
+        [
+          {
+            text: 'Cancel',
+            style: 'cancel',
+          },
+          {
+            text: 'Login',
+            onPress: () => {
+              // Navigate to login screen or show login modal
+              console.log('Navigate to login');
+            },
+          },
+        ]
+      );
+      return;
+    }
+
+    setShowStripeModal(true);
+  };
+
+  const handleConnectWallet = async () => {
+    try {
+      console.log('🔗 Connecting wallet...');
+      const address = await connectWallet('polygon');
+
+      Alert.alert(
+        'Wallet Connected! ✅',
+        `Connected to: ${address.slice(0, 6)}...${address.slice(-4)}`,
+        [
+          {
+            text: 'Great!',
+            style: 'default',
+          },
+        ]
+      );
+    } catch (error) {
+      console.error('❌ Failed to connect wallet:', error);
+      Alert.alert(
+        'Connection Failed',
+        'Failed to connect wallet. Please try again.',
+        [
+          {
+            text: 'OK',
+            style: 'default',
+          },
+        ]
+      );
+    }
   };
 
   const handleCloseBuyBezy = () => {
     setShowBuyBezyModal(false);
+  };
+
+  const handleCloseStripeModal = () => {
+    setShowStripeModal(false);
+  };
+
+  const handleStripePaymentSuccess = async (result: { transaction_id?: string; bezy_tokens?: number }) => {
+    setShowStripeModal(false);
+
+    // Refetch balance to get updated data
+    if (refetchBalance) {
+      await refetchBalance();
+    }
+
+    Alert.alert(
+      'Payment Successful! 🎉',
+      `You've successfully purchased ${result.bezy_tokens || parseInt(purchaseAmount)} BEZY tokens!\n\nTransaction ID: ${result.transaction_id}`,
+      [
+        {
+          text: 'Great!',
+          style: 'default',
+        },
+      ]
+    );
+  };
+
+  const handlePurchaseBezy = async () => {
+    if (!wallet.connected || !wallet.address) {
+      Alert.alert('Error', 'Wallet not connected');
+      return;
+    }
+
+    try {
+      console.log('💰 Creating payment stream for BEZY purchase...');
+
+      // Create a payment stream to the BEZY treasury
+      // This simulates buying BEZY tokens with USDC
+      const treasuryAddress = '0x742d35cc6c3c7532c5c7eb1fd8e8cf7e7c7c8c8c'; // Mock treasury address
+      const tokenAmount = parseFloat(purchaseAmount);
+      const pricePerToken = 0.01; // 1 BEZY = 0.01 USDC
+      const totalCost = tokenAmount * pricePerToken;
+
+      // Create payment stream for the purchase
+      await createStream(
+        'bezy_purchase', // content_id
+        treasuryAddress, // artist/treasury address
+        totalCost / 60, // price per second (assume 1 minute transaction)
+        60 // duration in seconds
+      );
+
+      setShowBuyBezyModal(false);
+
+      Alert.alert(
+        'Purchase Initiated! 🚀',
+        `Payment stream created for ${tokenAmount} BEZY tokens (${totalCost.toFixed(4)} USDC).\n\nTokens will be credited to your wallet shortly.`,
+        [
+          {
+            text: 'View Transaction',
+            onPress: () => {
+              // In production, this would open a block explorer
+              console.log('View transaction details');
+            },
+          },
+          {
+            text: 'Done',
+            style: 'default',
+          },
+        ]
+      );
+    } catch (error) {
+      console.error('❌ Failed to purchase BEZY:', error);
+      Alert.alert(
+        'Purchase Failed',
+        'Failed to create payment stream. Please try again.',
+        [
+          {
+            text: 'OK',
+            style: 'default',
+          },
+        ]
+      );
+    }
   };
 
   if (showNewCoinScreen) {
@@ -72,21 +257,31 @@ export const BezyScreen: React.FC<BezyScreenProps> = ({ navigation }) => {
 
           {/* Buy Bezy Button - Top */}
           <TouchableOpacity
-            style={styles.buyBezyButton}
+            style={[
+              styles.buyBezyButton,
+              !user && styles.buyBezyButtonDisconnected
+            ]}
             onPress={handleBuyBezy}
+            disabled={userLoading}
           >
-            <Text style={styles.buyBezyButtonText}>Buy BEZY</Text>
+            {userLoading ? (
+              <ActivityIndicator size="small" color={colors.background.primary} />
+            ) : (
+              <Text style={styles.buyBezyButtonText}>
+                {user ? 'Buy BEZY' : 'Login to Buy BEZY'}
+              </Text>
+            )}
           </TouchableOpacity>
         </View>
 
         {/* Token Stats */}
         <View style={styles.statsContainer}>
           <View style={styles.statItem}>
-            <Text style={styles.statValue}>0 ETH</Text>
+            <Text style={styles.statValue}>0 SOL</Text>
             <Text style={styles.statLabel}>Floor Price</Text>
           </View>
           <View style={styles.statItem}>
-            <Text style={styles.statValue}>0.016 ETH</Text>
+            <Text style={styles.statValue}>0.016 SOL</Text>
             <Text style={styles.statLabel}>Last Sale</Text>
           </View>
         </View>
@@ -177,13 +372,54 @@ export const BezyScreen: React.FC<BezyScreenProps> = ({ navigation }) => {
           </TouchableOpacity>
         </View>
 
+        {/* User Status & BEZY Balance */}
+        {user && (
+          <View style={styles.walletStatusContainer}>
+            <Text style={styles.walletStatusTitle}>
+              {isHealthy ? '🟢 Connected to Backend' : '🔴 Backend Offline'}
+            </Text>
+            <Text style={styles.walletStatusAddress}>
+              {user.email || user.username || 'User'}
+            </Text>
+            {bezyBalance && !balanceLoading && (
+              <View style={styles.balanceInfo}>
+                <Text style={styles.walletStatusBalance}>
+                  BEZY Balance: {bezyBalance.balance.toFixed(2)}
+                </Text>
+                <Text style={styles.walletStatusSubtext}>
+                  Total Earned: {bezyBalance.total_earned.toFixed(2)} | Spent: {bezyBalance.total_spent.toFixed(2)}
+                </Text>
+              </View>
+            )}
+            {balanceLoading && (
+              <ActivityIndicator size="small" color={colors.brand.accent} style={{ marginTop: 8 }} />
+            )}
+            {bezyPrice && (
+              <Text style={styles.walletStatusSubtext}>
+                Current Price: ${bezyPrice.price_usd.toFixed(2)} per BEZY
+              </Text>
+            )}
+          </View>
+        )}
+
         {/* Buy Bezy Button - Bottom */}
         <View style={styles.bottomButtonContainer}>
           <TouchableOpacity
-            style={[styles.buyBezyButton, styles.buyBezyButtonBottom]}
+            style={[
+              styles.buyBezyButton,
+              styles.buyBezyButtonBottom,
+              !user && styles.buyBezyButtonDisconnected
+            ]}
             onPress={handleBuyBezy}
+            disabled={userLoading}
           >
-            <Text style={styles.buyBezyButtonText}>Buy BEZY</Text>
+            {userLoading ? (
+              <ActivityIndicator size="small" color={colors.background.primary} />
+            ) : (
+              <Text style={styles.buyBezyButtonText}>
+                {user ? 'Buy BEZY' : 'Login to Buy BEZY'}
+              </Text>
+            )}
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -207,28 +443,147 @@ export const BezyScreen: React.FC<BezyScreenProps> = ({ navigation }) => {
 
             {/* Modal Body */}
             <ScrollView style={styles.modalBody}>
-              <Text style={styles.modalSectionTitle}>How to Launch</Text>
-              <Text style={styles.modalDescription}>
-                Simply create a token on Farcaster with your token details.
-              </Text>
+              {/* BEZY Burn/Airdrop Section */}
+              <View style={styles.burnAirdropSection}>
+                <Text style={styles.modalSectionTitle}>🔥 BEZY Burn → Solana Airdrop</Text>
+                <Text style={styles.modalDescription}>
+                  Burn 4,000 BEZY tokens on SAGA and receive 40,000 BEZY tokens on Solana (10x multiplier!)
+                </Text>
 
-              <Text style={styles.modalSectionTitle}>Required Token Details</Text>
-              <View style={styles.modalList}>
-                <Text style={styles.modalListItem}>• Token Name (e.g. "Sound Money")</Text>
-                <Text style={styles.modalListItem}>• Token Symbol (e.g. "SOUND")</Text>
-                <Text style={styles.modalListItem}>• Token Image/Icon (e.g. PNG)</Text>
-                <Text style={styles.modalListItem}>• Monthly Farcaster fee</Text>
+                {/* Eligibility Status */}
+                {burnEligible ? (
+                  <View style={[styles.eligibilityCard, { backgroundColor: colors.brand.success + '20' }]}>
+                    <Text style={[styles.eligibilityText, { color: colors.brand.success }]}>
+                      ✅ Eligible! You have {sagaBalance} BEZY tokens
+                    </Text>
+                  </View>
+                ) : (
+                  <View style={[styles.eligibilityCard, { backgroundColor: colors.brand.orange + '20' }]}>
+                    <Text style={[styles.eligibilityText, { color: colors.brand.orange }]}>
+                      ❌ Need {requiredBalance} BEZY tokens (You have {sagaBalance})
+                    </Text>
+                  </View>
+                )}
+
+                {/* Solana Wallet Connection */}
+                <View style={styles.walletSection}>
+                  <Text style={styles.walletSectionTitle}>Connect Solana Wallet</Text>
+                  {solanaWallet ? (
+                    <View style={styles.connectedWallet}>
+                      <Text style={styles.walletAddress}>
+                        Connected: {solanaWallet.address.slice(0, 8)}...{solanaWallet.address.slice(-6)}
+                      </Text>
+                      <TouchableOpacity
+                        style={styles.disconnectButton}
+                        onPress={disconnectSolanaWallet}
+                      >
+                        <Text style={styles.disconnectText}>Disconnect</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ) : (
+                    <TouchableOpacity
+                      style={[styles.connectWalletButton, connectingSolana && styles.connectingButton]}
+                      onPress={connectSolanaWallet}
+                      disabled={connectingSolana}
+                    >
+                      <Text style={styles.connectWalletText}>
+                        {connectingSolana ? 'Connecting...' : '📱 Connect Solana Wallet'}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+
+                {/* Burn/Airdrop Button */}
+                <TouchableOpacity
+                  style={[
+                    styles.burnAirdropButton,
+                    (!burnEligible || !solanaWallet || processingBurnAirdrop) && styles.disabledButton
+                  ]}
+                  onPress={async () => {
+                    if (burnEligible && solanaWallet && wallet?.address) {
+                      try {
+                        await initiateBurnAirdrop(wallet.address, solanaWallet.address);
+                      } catch (error) {
+                        console.error('Burn/airdrop failed:', error);
+                      }
+                    }
+                  }}
+                  disabled={!burnEligible || !solanaWallet || processingBurnAirdrop}
+                >
+                  <Text style={styles.burnAirdropButtonText}>
+                    {processingBurnAirdrop
+                      ? '🔥 Processing Burn/Airdrop...'
+                      : '🔥 Burn 4,000 BEZY → Airdrop 40,000 BEZY'
+                    }
+                  </Text>
+                </TouchableOpacity>
+
+                {/* Result Display */}
+                {burnAirdropResult && (
+                  <View style={[
+                    styles.resultCard,
+                    { backgroundColor: burnAirdropResult.success ? colors.brand.success + '20' : colors.brand.error + '20' }
+                  ]}>
+                    {burnAirdropResult.success ? (
+                      <>
+                        <Text style={[styles.resultTitle, { color: colors.brand.success }]}>
+                          🎉 Burn/Airdrop Successful!
+                        </Text>
+                        <Text style={styles.resultText}>
+                          Burn TX: {burnAirdropResult.burn_transaction_id?.slice(0, 20)}...
+                        </Text>
+                        <Text style={styles.resultText}>
+                          Airdrop TX: {burnAirdropResult.airdrop_transaction_id?.slice(0, 20)}...
+                        </Text>
+                      </>
+                    ) : (
+                      <>
+                        <Text style={[styles.resultTitle, { color: colors.brand.error }]}>
+                          ❌ Burn/Airdrop Failed
+                        </Text>
+                        <Text style={styles.resultText}>
+                          {burnAirdropResult.error}
+                        </Text>
+                      </>
+                    )}
+                    <TouchableOpacity
+                      style={styles.clearResultButton}
+                      onPress={clearBurnAirdropResult}
+                    >
+                      <Text style={styles.clearResultText}>Clear</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
               </View>
 
-              <Text style={styles.modalSectionTitle}>What Happens Next</Text>
-              <Text style={styles.modalDescription}>
-                Once you cast, the Sphere AI will process your request and deploy your token. You'll receive a reply from your cast with deployment details.
-              </Text>
+              {/* Divider */}
+              <View style={styles.divider} />
+
+              {/* Original Farcaster Token Launch Section */}
+              <View style={styles.farcasterSection}>
+                <Text style={styles.modalSectionTitle}>Launch tokens on SoundMoney</Text>
+                <Text style={styles.modalDescription}>
+                  Create a token on SoundMoney with your token details.
+                </Text>
+
+                <Text style={styles.modalSectionTitle}>Required Token Details</Text>
+                <View style={styles.modalList}>
+                  <Text style={styles.modalListItem}>• Token Name (e.g. "BEZY")</Text>
+                  <Text style={styles.modalListItem}>• Token Symbol (e.g. "BZY")</Text>
+                  <Text style={styles.modalListItem}>• Token Image/Icon (e.g. PNG)</Text>
+                  <Text style={styles.modalListItem}>• Monthly SoundMoney fee</Text>
+                </View>
+
+                <Text style={styles.modalSectionTitle}>What Happens Next</Text>
+                <Text style={styles.modalDescription}>
+                  Once you cast, the SoundMoney AI will process your request and deploy your token. You'll receive a reply from your cast with deployment details.
+                </Text>
+              </View>
             </ScrollView>
 
             {/* Modal Action Button */}
             <TouchableOpacity style={styles.modalActionButton} onPress={handleLaunchComplete}>
-              <Text style={styles.modalActionText}>Launch Token on Warpcast</Text>
+              <Text style={styles.modalActionText}>Launch Token on SoundMoney</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -295,16 +650,92 @@ export const BezyScreen: React.FC<BezyScreenProps> = ({ navigation }) => {
               </View>
             </View>
 
+            {/* Purchase Amount Selection */}
+            <View style={styles.purchaseSection}>
+              <Text style={styles.purchaseSectionTitle}>Purchase Amount</Text>
+              <View style={styles.amountInputContainer}>
+                <TouchableOpacity
+                  style={[styles.amountButton, purchaseAmount === '50' && styles.amountButtonActive]}
+                  onPress={() => setPurchaseAmount('50')}
+                >
+                  <Text style={[styles.amountButtonText, purchaseAmount === '50' && styles.amountButtonTextActive]}>50 BEZY</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.amountButton, purchaseAmount === '100' && styles.amountButtonActive]}
+                  onPress={() => setPurchaseAmount('100')}
+                >
+                  <Text style={[styles.amountButtonText, purchaseAmount === '100' && styles.amountButtonTextActive]}>100 BEZY</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.amountButton, purchaseAmount === '500' && styles.amountButtonActive]}
+                  onPress={() => setPurchaseAmount('500')}
+                >
+                  <Text style={[styles.amountButtonText, purchaseAmount === '500' && styles.amountButtonTextActive]}>500 BEZY</Text>
+                </TouchableOpacity>
+              </View>
+
+              {/* Cost Display */}
+              <View style={styles.costDisplayContainer}>
+                <Text style={styles.costDisplayText}>
+                  Total Cost: {(parseFloat(purchaseAmount) * 0.01).toFixed(4)} USDC
+                </Text>
+                <Text style={styles.costDisplaySubtext}>
+                  1 BEZY = 0.01 USDC
+                </Text>
+              </View>
+            </View>
+
+            {/* Wallet Status in Modal */}
+            {wallet.connected ? (
+              <View style={styles.modalWalletSection}>
+                <Text style={styles.modalWalletTitle}>Connected Wallet</Text>
+                <Text style={styles.modalWalletAddress}>
+                  {wallet.address?.slice(0, 8)}...{wallet.address?.slice(-6)}
+                </Text>
+              </View>
+            ) : (
+              <View style={styles.modalWalletSection}>
+                <Text style={styles.modalWalletDisconnected}>Wallet not connected</Text>
+              </View>
+            )}
+
             {/* Buy BEZY Button */}
-            <TouchableOpacity style={styles.buyBezyMainButton}>
-              <Text style={styles.buyBezyMainButtonText}>Buy BEZY</Text>
+            <TouchableOpacity
+              style={[
+                styles.buyBezyMainButton,
+                (!wallet.connected || blockchainLoading) && styles.buyBezyMainButtonDisabled
+              ]}
+              onPress={handlePurchaseBezy}
+              disabled={!wallet.connected || blockchainLoading}
+            >
+              {blockchainLoading ? (
+                <ActivityIndicator size="small" color={colors.background.primary} />
+              ) : (
+                <Text style={styles.buyBezyMainButtonText}>
+                  {wallet.connected ? `Buy ${purchaseAmount} BEZY` : 'Connect Wallet First'}
+                </Text>
+              )}
             </TouchableOpacity>
 
-            {/* Stripe Info */}
-            <Text style={styles.stripeInfo}>Payments powered by Stripe</Text>
+            {/* Payment Method Info */}
+            <Text style={styles.stripeInfo}>
+              {wallet.connected
+                ? 'Payments via Superfluid streaming on Polygon'
+                : 'Connect wallet to enable crypto payments'
+              }
+            </Text>
           </View>
         </View>
       </Modal>
+
+      {/* Stripe Payment Modal */}
+      <StripePaymentModal
+        visible={showStripeModal}
+        onClose={handleCloseStripeModal}
+        onSuccess={handleStripePaymentSuccess}
+        amount={parseFloat(purchaseAmount)}
+        userEmail={user?.email || ''}
+      />
     </SafeAreaView>
   );
 };
@@ -745,5 +1176,258 @@ const styles = StyleSheet.create({
     color: colors.text.secondary,
     textAlign: 'center',
     marginHorizontal: spacing.xl,
+  },
+  // Wallet Status Styles
+  walletStatusContainer: {
+    backgroundColor: colors.background.card,
+    marginHorizontal: spacing.xl,
+    marginBottom: spacing.lg,
+    padding: spacing.lg,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  walletStatusTitle: {
+    ...typography.body,
+    color: colors.brand.accent,
+    fontWeight: '600',
+    marginBottom: spacing.xs,
+  },
+  walletStatusAddress: {
+    ...typography.caption,
+    color: colors.text.primary,
+    fontWeight: '500',
+    marginBottom: spacing.xs,
+  },
+  walletStatusStreams: {
+    ...typography.caption,
+    color: colors.text.secondary,
+    fontWeight: '400',
+  },
+  // Button Variants
+  buyBezyButtonDisconnected: {
+    backgroundColor: colors.background.tertiary,
+  },
+  buyBezyMainButtonDisabled: {
+    backgroundColor: colors.background.tertiary,
+    opacity: 0.6,
+  },
+  // Purchase Section Styles
+  purchaseSection: {
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.lg,
+  },
+  purchaseSectionTitle: {
+    ...typography.body,
+    color: colors.text.primary,
+    fontWeight: '600',
+    marginBottom: spacing.md,
+    textAlign: 'center',
+  },
+  amountInputContainer: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  amountButton: {
+    flex: 1,
+    backgroundColor: colors.background.card,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.sm,
+    borderRadius: 8,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: colors.border.primary,
+  },
+  amountButtonActive: {
+    backgroundColor: colors.brand.accent,
+    borderColor: colors.brand.accent,
+  },
+  amountButtonText: {
+    ...typography.body,
+    color: colors.text.primary,
+    fontWeight: '500',
+    fontSize: 14,
+  },
+  amountButtonTextActive: {
+    color: colors.background.primary,
+    fontWeight: '700',
+  },
+  costDisplayContainer: {
+    backgroundColor: colors.background.tertiary,
+    padding: spacing.md,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  costDisplayText: {
+    ...typography.body,
+    color: colors.text.primary,
+    fontWeight: '600',
+    marginBottom: spacing.xs,
+  },
+  costDisplaySubtext: {
+    ...typography.caption,
+    color: colors.text.secondary,
+    fontWeight: '400',
+  },
+  // Modal Wallet Section
+  modalWalletSection: {
+    backgroundColor: colors.background.card,
+    marginHorizontal: spacing.xl,
+    marginVertical: spacing.md,
+    padding: spacing.md,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  modalWalletTitle: {
+    ...typography.caption,
+    color: colors.brand.accent,
+    fontWeight: '600',
+    marginBottom: spacing.xs,
+  },
+  modalWalletAddress: {
+    ...typography.body,
+    color: colors.text.primary,
+    fontWeight: '500',
+  },
+  modalWalletDisconnected: {
+    ...typography.body,
+    color: colors.text.secondary,
+    fontWeight: '400',
+  },
+  // Balance Info Styles
+  balanceInfo: {
+    marginTop: spacing.sm,
+    alignItems: 'center',
+  },
+  walletStatusBalance: {
+    ...typography.body,
+    color: colors.brand.accent,
+    fontWeight: '700',
+    marginBottom: spacing.xs,
+  },
+  walletStatusSubtext: {
+    ...typography.caption,
+    color: colors.text.secondary,
+    textAlign: 'center',
+  },
+  // Burn/Airdrop Styles
+  burnAirdropSection: {
+    marginBottom: spacing.lg,
+  },
+  eligibilityCard: {
+    padding: spacing.md,
+    borderRadius: 8,
+    marginVertical: spacing.sm,
+  },
+  eligibilityText: {
+    ...typography.body,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  walletSection: {
+    marginVertical: spacing.md,
+  },
+  walletSectionTitle: {
+    ...typography.body,
+    color: colors.text.primary,
+    fontWeight: '600',
+    marginBottom: spacing.sm,
+  },
+  connectedWallet: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: colors.background.card,
+    padding: spacing.md,
+    borderRadius: 8,
+  },
+  walletAddress: {
+    ...typography.body,
+    color: colors.brand.accent,
+    fontWeight: '500',
+    flex: 1,
+  },
+  disconnectButton: {
+    backgroundColor: colors.brand.orange,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: 6,
+  },
+  disconnectText: {
+    ...typography.caption,
+    color: colors.background.primary,
+    fontWeight: '600',
+  },
+  connectWalletButton: {
+    backgroundColor: colors.brand.primary,
+    padding: spacing.md,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  connectingButton: {
+    backgroundColor: colors.brand.primary,
+    opacity: 0.6,
+  },
+  connectWalletText: {
+    ...typography.body,
+    color: colors.background.primary,
+    fontWeight: '600',
+  },
+  burnAirdropButton: {
+    backgroundColor: colors.brand.accent,
+    padding: spacing.lg,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginVertical: spacing.md,
+  },
+  disabledButton: {
+    backgroundColor: colors.background.tertiary,
+    opacity: 0.5,
+  },
+  burnAirdropButtonText: {
+    ...typography.body,
+    color: colors.background.primary,
+    fontWeight: '700',
+    fontSize: 16,
+    textAlign: 'center',
+  },
+  resultCard: {
+    padding: spacing.lg,
+    borderRadius: 8,
+    marginVertical: spacing.sm,
+  },
+  resultTitle: {
+    ...typography.body,
+    fontWeight: '700',
+    marginBottom: spacing.sm,
+    textAlign: 'center',
+  },
+  resultText: {
+    ...typography.caption,
+    color: colors.text.secondary,
+    textAlign: 'center',
+    marginBottom: spacing.xs,
+  },
+  clearResultButton: {
+    backgroundColor: colors.background.tertiary,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: 6,
+    alignSelf: 'center',
+    marginTop: spacing.sm,
+  },
+  clearResultText: {
+    ...typography.caption,
+    color: colors.text.primary,
+    fontWeight: '600',
+  },
+  divider: {
+    height: 1,
+    backgroundColor: colors.border.primary,
+    marginVertical: spacing.lg,
+    opacity: 0.3,
+  },
+  farcasterSection: {
+    marginTop: spacing.md,
   },
 });
