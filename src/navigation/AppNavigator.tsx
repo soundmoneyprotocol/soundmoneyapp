@@ -9,6 +9,7 @@ import { BezyScreen } from '../screens/BezyScreen';
 import { SupportScreen } from '../screens/SupportScreen';
 import { MoreScreen } from '../screens/MoreScreen';
 import { DarkProfileScreen } from '../screens/DarkProfileScreen';
+import { DashboardScreen } from '../screens/DashboardScreen';
 import { MusicGenresScreen } from '../screens/MusicGenresScreen';
 import { AllGenresScreen } from '../screens/AllGenresScreen';
 import { UploadMusicScreen } from '../screens/UploadMusicScreen';
@@ -28,6 +29,7 @@ const AccountStack = () => {
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="AccountMain" component={MoreScreen} />
       <Stack.Screen name="DarkProfile" component={DarkProfileScreen} />
+      <Stack.Screen name="Dashboard" component={DashboardScreen} />
       <Stack.Screen name="MusicGenres" component={MusicGenresScreen} />
       <Stack.Screen name="AllGenres" component={AllGenresScreen} />
       <Stack.Screen name="UploadMusic" component={UploadMusicScreen} />

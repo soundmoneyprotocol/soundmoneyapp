@@ -1,199 +1,239 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
   SafeAreaView,
+  ScrollView,
   TouchableOpacity,
+  RefreshControl,
 } from 'react-native';
-import { colors, spacing, typography, borderRadius } from '../theme/colors';
-import { ContentCard } from '../components/ContentCard';
-import { Card } from '../components/Card';
-import Svg, { Circle, G } from 'react-native-svg';
+import { Ionicons } from '@expo/vector-icons';
+import { colors, spacing, typography } from '../theme/colors';
+import { useCurrentUser, useBezyPrice } from '../hooks/useApi';
+import { supabase } from '../services/supabaseService';
 
-export const DashboardScreen = () => {
-  const renderColorfulCircle = (size: number, colors: string[]) => {
-    const segments = colors.length;
-    const angleStep = 360 / segments;
+interface StreamingEarning {
+  id: string;
+  user_id: string;
+  artist_name: string;
+  track_name: string;
+  bzy_earned: number;
+  usd_value: number;
+  stream_duration_seconds: number;
+  created_at: string;
+}
 
-    return (
-      <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-        <G>
-          {colors.map((color, index) => {
-            const startAngle = (angleStep * index - 90) * (Math.PI / 180);
-            const endAngle = (angleStep * (index + 1) - 90) * (Math.PI / 180);
-            const radius = size / 2;
-            const centerX = size / 2;
-            const centerY = size / 2;
+interface DashboardScreenProps {
+  navigation: any;
+}
 
-            return (
-              <Circle
-                key={index}
-                cx={centerX}
-                cy={centerY}
-                r={radius * 0.4}
-                fill={color}
-                opacity={0.3 + (index * 0.1)}
-              />
-            );
-          })}
-        </G>
-      </Svg>
-    );
+export const DashboardScreen: React.FC<DashboardScreenProps> = ({ navigation }) => {
+  const { user } = useCurrentUser();
+  const { data: bezyPriceData } = useBezyPrice();
+  const [earnings, setEarnings] = useState<StreamingEarning[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handleBack = () => {
+    navigation.goBack();
   };
 
-  const dashboardItems = [
-    {
-      title: 'New Releases',
-      description: 'Fresh tracks from your favorite artists',
-      icon: '🎵',
-      color: colors.brand.accent,
-    },
-    {
-      title: 'Trending Now',
-      description: "What's hot in the community",
-      icon: '🔥',
-      color: colors.brand.orange,
-    },
-    {
-      title: 'Your Collection',
-      description: 'Browse your NFT music library',
-      icon: '💎',
-      color: colors.brand.primary,
-    },
-    {
-      title: 'Discover',
-      description: 'Explore new genres and artists',
-      icon: '🌟',
-      color: colors.brand.yellow,
-    },
-  ];
+  const fetchStreamingEarnings = async () => {
+    if (!user?.id) return;
 
-  const recentActivity = [
-    {
-      title: 'Summer Vibes Collection',
-      subtitle: 'Featured playlist',
-      tags: ['Playlist', 'Summer'],
-      badge: 'HOT',
-    },
-    {
-      title: 'Artist Spotlight: Luna',
-      subtitle: 'Exclusive interview',
-      tags: ['Interview', 'Featured'],
-    },
-    {
-      title: 'NFT Drop: Electric Dreams',
-      subtitle: 'Limited edition',
-      tags: ['NFT', 'Limited'],
-      badge: 'LIVE',
-    },
-  ];
+    try {
+      setLoading(true);
+      const { data, error } = await supabase
+        .from('streaming_earnings')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        console.error('Error fetching streaming earnings:', error);
+      } else {
+        setEarnings(data || []);
+      }
+    } catch (error) {
+      console.error('Error:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await fetchStreamingEarnings();
+    setRefreshing(false);
+  };
+
+  useEffect(() => {
+    fetchStreamingEarnings();
+  }, [user?.id]);
+
+  const formatDate = (dateString: string) => {
+    const date = new Date(dateString);
+    return date.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  };
+
+  const formatDuration = (seconds: number) => {
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = seconds % 60;
+    return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
+  };
+
+  const calculateTotalBZY = () => {
+    return earnings.reduce((total, earning) => total + earning.bzy_earned, 0);
+  };
+
+  const calculateTotalUSD = () => {
+    if (bezyPriceData) {
+      return calculateTotalBZY() * bezyPriceData.price_usd;
+    }
+    return earnings.reduce((total, earning) => total + earning.usd_value, 0);
+  };
+
+  const renderEarningItem = (item: StreamingEarning, index: number) => (
+    <View key={item.id} style={styles.earningItem}>
+      <View style={styles.earningContent}>
+        <View style={styles.trackInfo}>
+          <Text style={styles.trackName} numberOfLines={1}>
+            {item.track_name}
+          </Text>
+          <Text style={styles.artistName} numberOfLines={1}>
+            {item.artist_name}
+          </Text>
+          <View style={styles.metaInfo}>
+            <Text style={styles.duration}>
+              {formatDuration(item.stream_duration_seconds)}
+            </Text>
+            <Text style={styles.date}>{formatDate(item.created_at)}</Text>
+          </View>
+        </View>
+
+        <View style={styles.earningInfo}>
+          <Text style={styles.bzyAmount}>
+            +{item.bzy_earned.toFixed(2)} BZY
+          </Text>
+          <Text style={styles.usdAmount}>
+            ${bezyPriceData
+              ? (item.bzy_earned * bezyPriceData.price_usd).toFixed(2)
+              : item.usd_value.toFixed(2)
+            }
+          </Text>
+        </View>
+      </View>
+
+      <View style={styles.earningIcon}>
+        <Ionicons name="musical-notes" size={16} color={colors.brand.accent} />
+      </View>
+    </View>
+  );
 
   return (
     <SafeAreaView style={styles.container}>
+      {/* Header */}
+      <View style={styles.header}>
+        <TouchableOpacity onPress={handleBack} style={styles.backButton}>
+          <Ionicons name="arrow-back" size={24} color={colors.text.primary} />
+        </TouchableOpacity>
+
+        <Text style={styles.headerTitle}>Streaming Dashboard</Text>
+
+        <View style={styles.headerRight} />
+      </View>
+
       <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        style={styles.content}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
         showsVerticalScrollIndicator={false}
       >
-        {/* Header */}
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.greeting}>Welcome back! 👋</Text>
-            <Text style={styles.username}>@soundmoney</Text>
-          </View>
-          <TouchableOpacity style={styles.notificationButton}>
-            <Text style={styles.notificationIcon}>🔔</Text>
-            <View style={styles.notificationBadge} />
-          </TouchableOpacity>
-        </View>
-
-        {/* Quick Actions */}
-        <View style={styles.section}>
-          <View style={styles.quickActions}>
-            {dashboardItems.map((item, index) => (
-              <TouchableOpacity key={index} style={styles.quickActionCard}>
-                <View
-                  style={[
-                    styles.quickActionIcon,
-                    { backgroundColor: item.color + '20' },
-                  ]}
-                >
-                  <Text style={styles.quickActionEmoji}>{item.icon}</Text>
-                </View>
-                <Text style={styles.quickActionTitle}>{item.title}</Text>
-                <Text style={styles.quickActionDescription}>
-                  {item.description}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </View>
-
-        {/* Colorful Stats Card */}
-        <View style={styles.section}>
-          <Card variant="elevated">
-            <View style={styles.statsCard}>
-              <View style={styles.statsContent}>
-                <Text style={styles.statsTitle}>Your Impact</Text>
-                <Text style={styles.statsValue}>$12,450</Text>
-                <Text style={styles.statsSubtitle}>
-                  Total earnings this month
-                </Text>
-                <View style={styles.statsChange}>
-                  <Text style={styles.statsChangeText}>↗ +23.5%</Text>
-                </View>
-              </View>
-              <View style={styles.statsVisual}>
-                {renderColorfulCircle(120, [
-                  colors.brand.accent,
-                  colors.brand.primary,
-                  colors.brand.pink,
-                  colors.brand.yellow,
-                  colors.brand.orange,
-                  colors.brand.purple,
-                ])}
-              </View>
+        {/* Summary Cards */}
+        <View style={styles.summaryContainer}>
+          <View style={[styles.summaryCard, { backgroundColor: colors.brand.accent }]}>
+            <View style={styles.summaryContent}>
+              <Text style={styles.summaryLabel}>Total BZY Earned</Text>
+              <Text style={styles.summaryValue}>
+                {calculateTotalBZY().toFixed(2)}
+              </Text>
             </View>
-          </Card>
-        </View>
-
-        {/* Recent Activity */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Recent Activity</Text>
-            <TouchableOpacity>
-              <Text style={styles.seeAll}>See All</Text>
-            </TouchableOpacity>
+            <Ionicons name="trending-up" size={24} color={colors.background.primary} />
           </View>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.horizontalScroll}
-          >
-            {recentActivity.map((item, index) => (
-              <ContentCard key={index} {...item} />
-            ))}
-          </ScrollView>
+
+          <View style={[styles.summaryCard, { backgroundColor: colors.brand.primary }]}>
+            <View style={styles.summaryContent}>
+              <Text style={styles.summaryLabel}>Total USD Value</Text>
+              <Text style={styles.summaryValue}>
+                ${calculateTotalUSD().toFixed(2)}
+              </Text>
+            </View>
+            <Ionicons name="wallet" size={24} color={colors.background.primary} />
+          </View>
         </View>
 
-        {/* Trending Categories */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Trending Categories</Text>
-          <View style={styles.categoriesGrid}>
-            {[
-              { name: 'Electronic', count: '2.3K', emoji: '⚡' },
-              { name: 'Hip Hop', count: '1.8K', emoji: '🎤' },
-              { name: 'Rock', count: '1.5K', emoji: '🎸' },
-              { name: 'Pop', count: '3.1K', emoji: '🎧' },
-            ].map((category, index) => (
-              <TouchableOpacity key={index} style={styles.categoryCard}>
-                <Text style={styles.categoryEmoji}>{category.emoji}</Text>
-                <Text style={styles.categoryName}>{category.name}</Text>
-                <Text style={styles.categoryCount}>{category.count} tracks</Text>
-              </TouchableOpacity>
-            ))}
+        {/* Current BZY Price */}
+        {bezyPriceData && (
+          <View style={styles.priceCard}>
+            <Text style={styles.priceLabel}>Current BZY Price</Text>
+            <Text style={styles.priceValue}>
+              ${bezyPriceData.price_usd.toFixed(4)}
+            </Text>
+            <Text style={styles.priceUpdate}>
+              Last updated: {formatDate(bezyPriceData.last_updated)}
+            </Text>
+          </View>
+        )}
+
+        {/* Earnings List */}
+        <View style={styles.earningsSection}>
+          <Text style={styles.sectionTitle}>Recent Streaming Activity</Text>
+
+          {loading && earnings.length === 0 ? (
+            <View style={styles.loadingContainer}>
+              <Text style={styles.loadingText}>Loading earnings...</Text>
+            </View>
+          ) : earnings.length === 0 ? (
+            <View style={styles.emptyContainer}>
+              <Ionicons name="musical-notes-outline" size={48} color={colors.text.secondary} />
+              <Text style={styles.emptyTitle}>No streaming earnings yet</Text>
+              <Text style={styles.emptyMessage}>
+                Start streaming music to see your earnings appear here!
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.earningsList}>
+              {earnings.map(renderEarningItem)}
+            </View>
+          )}
+        </View>
+
+        {/* Stats Section */}
+        <View style={styles.statsSection}>
+          <Text style={styles.sectionTitle}>Statistics</Text>
+
+          <View style={styles.statsGrid}>
+            <View style={styles.statItem}>
+              <Text style={styles.statValue}>{earnings.length}</Text>
+              <Text style={styles.statLabel}>Total Sessions</Text>
+            </View>
+
+            <View style={styles.statItem}>
+              <Text style={styles.statValue}>
+                {earnings.reduce((total, item) => total + item.stream_duration_seconds, 0) > 0
+                  ? formatDuration(earnings.reduce((total, item) => total + item.stream_duration_seconds, 0))
+                  : '0:00'
+                }
+              </Text>
+              <Text style={styles.statLabel}>Total Time</Text>
+            </View>
           </View>
         </View>
       </ScrollView>
@@ -206,167 +246,199 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background.primary,
   },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingBottom: spacing.xxl,
-  },
   header: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
+    padding: spacing.lg,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border.primary,
+  },
+  backButton: {
+    padding: spacing.sm,
+    marginLeft: -spacing.sm,
+  },
+  headerTitle: {
+    ...typography.h3,
+    color: colors.text.primary,
+    fontWeight: '600',
+  },
+  headerRight: {
+    width: 40,
+  },
+  content: {
+    flex: 1,
+  },
+  summaryContainer: {
+    flexDirection: 'row',
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
+  summaryCard: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: spacing.lg,
+    borderRadius: 16,
+    shadowColor: colors.brand.accent,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  summaryContent: {
+    flex: 1,
+  },
+  summaryLabel: {
+    ...typography.caption,
+    color: colors.background.primary,
+    marginBottom: 4,
+    opacity: 0.8,
+  },
+  summaryValue: {
+    ...typography.h3,
+    color: colors.background.primary,
+    fontWeight: '700',
+  },
+  priceCard: {
+    margin: spacing.lg,
+    marginTop: 0,
+    padding: spacing.lg,
+    backgroundColor: colors.background.card,
+    borderRadius: 16,
+    alignItems: 'center',
+  },
+  priceLabel: {
+    ...typography.body,
+    color: colors.text.secondary,
+    marginBottom: 4,
+  },
+  priceValue: {
+    ...typography.h2,
+    color: colors.text.primary,
+    fontWeight: '700',
+    marginBottom: 4,
+  },
+  priceUpdate: {
+    ...typography.caption,
+    color: colors.text.secondary,
+  },
+  earningsSection: {
+    padding: spacing.lg,
+  },
+  sectionTitle: {
+    ...typography.h4,
+    color: colors.text.primary,
+    fontWeight: '600',
+    marginBottom: spacing.md,
+  },
+  loadingContainer: {
     alignItems: 'center',
     padding: spacing.xl,
   },
-  greeting: {
-    ...typography.h2,
+  loadingText: {
+    ...typography.body,
+    color: colors.text.secondary,
+  },
+  emptyContainer: {
+    alignItems: 'center',
+    padding: spacing.xl,
+  },
+  emptyTitle: {
+    ...typography.h4,
     color: colors.text.primary,
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  emptyMessage: {
+    ...typography.body,
+    color: colors.text.secondary,
+    textAlign: 'center',
+    lineHeight: 22,
+  },
+  earningsList: {
+    gap: spacing.sm,
+  },
+  earningItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.background.card,
+    padding: spacing.lg,
+    borderRadius: 12,
     marginBottom: spacing.xs,
   },
-  username: {
+  earningContent: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  trackInfo: {
+    flex: 1,
+    marginRight: spacing.md,
+  },
+  trackName: {
+    ...typography.body,
+    color: colors.text.primary,
+    fontWeight: '600',
+    marginBottom: 2,
+  },
+  artistName: {
+    ...typography.caption,
+    color: colors.text.secondary,
+    marginBottom: spacing.xs,
+  },
+  metaInfo: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  duration: {
+    ...typography.caption,
+    color: colors.brand.accent,
+    fontWeight: '500',
+  },
+  date: {
+    ...typography.caption,
+    color: colors.text.secondary,
+  },
+  earningInfo: {
+    alignItems: 'flex-end',
+  },
+  bzyAmount: {
     ...typography.body,
     color: colors.brand.accent,
+    fontWeight: '700',
+    marginBottom: 2,
   },
-  notificationButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: colors.background.card,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
+  usdAmount: {
+    ...typography.caption,
+    color: colors.text.secondary,
   },
-  notificationIcon: {
-    fontSize: 24,
+  earningIcon: {
+    marginLeft: spacing.sm,
   },
-  notificationBadge: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: colors.error,
+  statsSection: {
+    padding: spacing.lg,
   },
-  section: {
-    marginTop: spacing.lg,
-    paddingHorizontal: spacing.xl,
-  },
-  sectionHeader: {
+  statsGrid: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: spacing.md,
+    gap: spacing.md,
   },
-  sectionTitle: {
+  statItem: {
+    flex: 1,
+    backgroundColor: colors.background.card,
+    padding: spacing.lg,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  statValue: {
     ...typography.h3,
     color: colors.text.primary,
-  },
-  seeAll: {
-    ...typography.body,
-    color: colors.brand.accent,
-  },
-  quickActions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.md,
-  },
-  quickActionCard: {
-    flex: 1,
-    minWidth: 150,
-    backgroundColor: colors.background.card,
-    padding: spacing.lg,
-    borderRadius: borderRadius.lg,
-    alignItems: 'center',
-  },
-  quickActionIcon: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.md,
-  },
-  quickActionEmoji: {
-    fontSize: 28,
-  },
-  quickActionTitle: {
-    ...typography.bodyBold,
-    color: colors.text.primary,
-    marginBottom: spacing.xs,
-    textAlign: 'center',
-  },
-  quickActionDescription: {
-    ...typography.caption,
-    color: colors.text.secondary,
-    textAlign: 'center',
-  },
-  statsCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  statsContent: {
-    flex: 1,
-  },
-  statsTitle: {
-    ...typography.caption,
-    color: colors.text.secondary,
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-    marginBottom: spacing.sm,
-  },
-  statsValue: {
-    ...typography.h1,
-    color: colors.text.primary,
+    fontWeight: '700',
     marginBottom: spacing.xs,
   },
-  statsSubtitle: {
-    ...typography.caption,
-    color: colors.text.secondary,
-    marginBottom: spacing.md,
-  },
-  statsChange: {
-    backgroundColor: colors.success + '20',
-    paddingVertical: spacing.xs,
-    paddingHorizontal: spacing.sm,
-    borderRadius: borderRadius.sm,
-    alignSelf: 'flex-start',
-  },
-  statsChangeText: {
-    ...typography.small,
-    color: colors.success,
-    fontWeight: '600',
-  },
-  statsVisual: {
-    marginLeft: spacing.md,
-  },
-  horizontalScroll: {
-    gap: spacing.md,
-  },
-  categoriesGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.md,
-  },
-  categoryCard: {
-    flex: 1,
-    minWidth: 150,
-    backgroundColor: colors.background.card,
-    padding: spacing.lg,
-    borderRadius: borderRadius.lg,
-    alignItems: 'center',
-  },
-  categoryEmoji: {
-    fontSize: 40,
-    marginBottom: spacing.sm,
-  },
-  categoryName: {
-    ...typography.bodyBold,
-    color: colors.text.primary,
-    marginBottom: spacing.xs,
-  },
-  categoryCount: {
+  statLabel: {
     ...typography.caption,
     color: colors.text.secondary,
   },

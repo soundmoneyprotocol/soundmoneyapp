@@ -47,7 +47,7 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
       id: 'dashboard',
       title: 'Dashboard',
       icon: 'grid-outline',
-      action: () => console.log('Navigate to Dashboard'),
+      action: () => navigation.navigate('Dashboard'),
     },
     {
       id: 'blog',
