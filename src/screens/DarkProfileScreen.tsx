@@ -16,6 +16,7 @@ import { MyTokensModal } from '../components/MyTokensModal';
 import { ActivityModal } from '../components/ActivityModal';
 import { PlaylistModal } from '../components/PlaylistModal';
 import { FeedModal } from '../components/FeedModal';
+import { MyProfileModal } from '../components/MyProfileModal';
 
 interface DarkProfileScreenProps {
   navigation: any;
@@ -36,6 +37,7 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
   const [activityModalVisible, setActivityModalVisible] = useState(false);
   const [playlistModalVisible, setPlaylistModalVisible] = useState(false);
   const [feedModalVisible, setFeedModalVisible] = useState(false);
+  const [myProfileModalVisible, setMyProfileModalVisible] = useState(false);
 
   const handleBack = () => {
     navigation.goBack();
@@ -75,7 +77,7 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
       id: 'profile',
       title: 'My Profile',
       icon: 'person-outline',
-      action: () => console.log('Navigate to My Profile'),
+      action: () => setMyProfileModalVisible(true),
     },
     {
       id: 'uploads',
@@ -224,6 +226,12 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
       <FeedModal
         visible={feedModalVisible}
         onClose={() => setFeedModalVisible(false)}
+      />
+
+      {/* My Profile Modal */}
+      <MyProfileModal
+        visible={myProfileModalVisible}
+        onClose={() => setMyProfileModalVisible(false)}
       />
     </SafeAreaView>
   );
