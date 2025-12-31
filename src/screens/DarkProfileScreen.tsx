@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, typography } from '../theme/colors';
 import { useAuth } from '../context/AuthContext';
 import { MyUploadsModal } from '../components/MyUploadsModal';
+import { MyTokensModal } from '../components/MyTokensModal';
 
 interface DarkProfileScreenProps {
   navigation: any;
@@ -28,6 +29,7 @@ interface MenuItem {
 export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation }) => {
   const { user, signOut } = useAuth();
   const [uploadsModalVisible, setUploadsModalVisible] = useState(false);
+  const [tokensModalVisible, setTokensModalVisible] = useState(false);
 
   const handleBack = () => {
     navigation.goBack();
@@ -76,10 +78,10 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
       action: () => setUploadsModalVisible(true),
     },
     {
-      id: 'drops',
-      title: 'My Drops',
-      icon: 'gift-outline',
-      action: () => console.log('Navigate to My Drops'),
+      id: 'tokens',
+      title: 'My Tokens',
+      icon: 'logo-bitcoin',
+      action: () => setTokensModalVisible(true),
     },
     {
       id: 'activity',
@@ -192,6 +194,12 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
       <MyUploadsModal
         visible={uploadsModalVisible}
         onClose={() => setUploadsModalVisible(false)}
+      />
+
+      {/* My Tokens Modal */}
+      <MyTokensModal
+        visible={tokensModalVisible}
+        onClose={() => setTokensModalVisible(false)}
       />
     </SafeAreaView>
   );
