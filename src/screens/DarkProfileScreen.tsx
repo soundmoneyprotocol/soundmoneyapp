@@ -18,6 +18,7 @@ import { PlaylistModal } from '../components/PlaylistModal';
 import { FeedModal } from '../components/FeedModal';
 import { MyProfileModal } from '../components/MyProfileModal';
 import { ChatModal } from '../components/ChatModal';
+import { WalletConnectionModal } from '../components/WalletConnectionModal';
 
 interface DarkProfileScreenProps {
   navigation: any;
@@ -40,6 +41,7 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
   const [feedModalVisible, setFeedModalVisible] = useState(false);
   const [myProfileModalVisible, setMyProfileModalVisible] = useState(false);
   const [chatModalVisible, setChatModalVisible] = useState(false);
+  const [walletModalVisible, setWalletModalVisible] = useState(false);
 
   const handleBack = () => {
     navigation.goBack();
@@ -109,7 +111,7 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
       id: 'wallets',
       title: 'Connected Wallets',
       icon: 'wallet-outline',
-      action: () => console.log('Navigate to Connected Wallets'),
+      action: () => setWalletModalVisible(true),
     },
     {
       id: 'signout',
@@ -240,6 +242,12 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
       <ChatModal
         visible={chatModalVisible}
         onClose={() => setChatModalVisible(false)}
+      />
+
+      {/* Wallet Connection Modal */}
+      <WalletConnectionModal
+        visible={walletModalVisible}
+        onClose={() => setWalletModalVisible(false)}
       />
 
     </SafeAreaView>

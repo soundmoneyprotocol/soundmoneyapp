@@ -24,6 +24,8 @@ export const colors = {
     orange: '#FF6B35',
     purple: '#8B5CF6',
     pink: '#EC4899',
+    success: '#00FF88', // Green (same as accent for success)
+    error: '#FF4444', // Red for error states
   },
   
   // Gradient colors
@@ -44,6 +46,11 @@ export const colors = {
     primary: '#333333',
     secondary: '#1F1F1F',
     accent: '#FFFFFF',
+  },
+
+  // Surface colors (for compatibility)
+  surface: {
+    secondary: '#1F1F1F',
   },
 };
 
