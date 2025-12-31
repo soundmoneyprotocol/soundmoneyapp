@@ -13,6 +13,9 @@ import { colors, spacing, typography } from '../theme/colors';
 import { useAuth } from '../context/AuthContext';
 import { MyUploadsModal } from '../components/MyUploadsModal';
 import { MyTokensModal } from '../components/MyTokensModal';
+import { ActivityModal } from '../components/ActivityModal';
+import { PlaylistModal } from '../components/PlaylistModal';
+import { FeedModal } from '../components/FeedModal';
 
 interface DarkProfileScreenProps {
   navigation: any;
@@ -30,6 +33,9 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
   const { user, signOut } = useAuth();
   const [uploadsModalVisible, setUploadsModalVisible] = useState(false);
   const [tokensModalVisible, setTokensModalVisible] = useState(false);
+  const [activityModalVisible, setActivityModalVisible] = useState(false);
+  const [playlistModalVisible, setPlaylistModalVisible] = useState(false);
+  const [feedModalVisible, setFeedModalVisible] = useState(false);
 
   const handleBack = () => {
     navigation.goBack();
@@ -54,16 +60,16 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
       action: () => navigation.navigate('Dashboard'),
     },
     {
-      id: 'blog',
-      title: 'Blog',
-      icon: 'document-text-outline',
-      action: () => console.log('Navigate to Blog'),
+      id: 'playlists',
+      title: 'Playlists',
+      icon: 'list-outline',
+      action: () => setPlaylistModalVisible(true),
     },
     {
-      id: 'faq',
-      title: 'FAQ',
-      icon: 'help-circle-outline',
-      action: () => console.log('Navigate to FAQ'),
+      id: 'feed',
+      title: 'Feed',
+      icon: 'radio-outline',
+      action: () => setFeedModalVisible(true),
     },
     {
       id: 'profile',
@@ -86,8 +92,8 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
     {
       id: 'activity',
       title: 'Activity',
-      icon: 'time-outline',
-      action: () => console.log('Navigate to Activity'),
+      icon: 'stats-chart-outline',
+      action: () => setActivityModalVisible(true),
     },
     {
       id: 'wallets',
@@ -200,6 +206,24 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
       <MyTokensModal
         visible={tokensModalVisible}
         onClose={() => setTokensModalVisible(false)}
+      />
+
+      {/* Activity Modal */}
+      <ActivityModal
+        visible={activityModalVisible}
+        onClose={() => setActivityModalVisible(false)}
+      />
+
+      {/* Playlist Modal */}
+      <PlaylistModal
+        visible={playlistModalVisible}
+        onClose={() => setPlaylistModalVisible(false)}
+      />
+
+      {/* Feed Modal */}
+      <FeedModal
+        visible={feedModalVisible}
+        onClose={() => setFeedModalVisible(false)}
       />
     </SafeAreaView>
   );
