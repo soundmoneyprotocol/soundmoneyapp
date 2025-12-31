@@ -12,6 +12,7 @@ export const colors = {
     primary: '#FFFFFF',
     secondary: '#A0A0A0',
     tertiary: '#666666',
+    inverse: '#000000',
   },
   
   // Brand colors (from the rainbow circles in design)

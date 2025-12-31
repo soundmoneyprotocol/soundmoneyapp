@@ -17,6 +17,7 @@ import { ActivityModal } from '../components/ActivityModal';
 import { PlaylistModal } from '../components/PlaylistModal';
 import { FeedModal } from '../components/FeedModal';
 import { MyProfileModal } from '../components/MyProfileModal';
+import { ChatModal } from '../components/ChatModal';
 
 interface DarkProfileScreenProps {
   navigation: any;
@@ -38,6 +39,7 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
   const [playlistModalVisible, setPlaylistModalVisible] = useState(false);
   const [feedModalVisible, setFeedModalVisible] = useState(false);
   const [myProfileModalVisible, setMyProfileModalVisible] = useState(false);
+  const [chatModalVisible, setChatModalVisible] = useState(false);
 
   const handleBack = () => {
     navigation.goBack();
@@ -74,6 +76,12 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
       action: () => setFeedModalVisible(true),
     },
     {
+      id: 'chats',
+      title: 'Chats',
+      icon: 'chatbubbles-outline',
+      action: () => setChatModalVisible(true),
+    },
+    {
       id: 'profile',
       title: 'My Profile',
       icon: 'person-outline',
@@ -102,12 +110,6 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
       title: 'Connected Wallets',
       icon: 'wallet-outline',
       action: () => console.log('Navigate to Connected Wallets'),
-    },
-    {
-      id: 'notifications',
-      title: 'Notifications',
-      icon: 'notifications-outline',
-      action: () => console.log('Navigate to Notifications'),
     },
     {
       id: 'signout',
@@ -233,6 +235,13 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
         visible={myProfileModalVisible}
         onClose={() => setMyProfileModalVisible(false)}
       />
+
+      {/* Chat Modal */}
+      <ChatModal
+        visible={chatModalVisible}
+        onClose={() => setChatModalVisible(false)}
+      />
+
     </SafeAreaView>
   );
 };
