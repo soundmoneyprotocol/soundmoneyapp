@@ -8,15 +8,19 @@ import {
   TextInput,
   Image,
   Dimensions,
+  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, typography } from '../theme/colors';
+import { EarningsEnrollmentModal } from '../components/EarningsEnrollmentModal';
+import { EnrollmentApplication } from '../services/earningsEnrollmentService';
 
 const { width } = Dimensions.get('window');
 
 export const SubscribeScreen = () => {
   const [activeSeason, setActiveSeason] = useState('Season4');
+  const [enrollmentModalVisible, setEnrollmentModalVisible] = useState(false);
 
   const seasons = ['Season4', 'Season3', 'Season2'];
 
@@ -83,6 +87,19 @@ export const SubscribeScreen = () => {
       iconName: 'diamond' as keyof typeof Ionicons.glyphMap,
     },
   ];
+
+  const handleStartEarning = () => {
+    setEnrollmentModalVisible(true);
+  };
+
+  const handleEnrollmentSuccess = (enrollment: EnrollmentApplication) => {
+    setEnrollmentModalVisible(false);
+    Alert.alert(
+      'Enrollment Submitted!',
+      `Thank you ${enrollment.full_name}! Your earnings enrollment application has been submitted successfully. You'll receive an email confirmation shortly.`,
+      [{ text: 'OK' }]
+    );
+  };
 
   const renderLeaderboardHeader = () => (
     <View style={styles.leaderboardHeader}>
@@ -240,7 +257,10 @@ export const SubscribeScreen = () => {
 
         {/* Call to Action */}
         <View style={styles.ctaSection}>
-          <TouchableOpacity style={[styles.ctaButton, { backgroundColor: colors.brand.accent }]}>
+          <TouchableOpacity
+            style={[styles.ctaButton, { backgroundColor: colors.brand.accent }]}
+            onPress={handleStartEarning}
+          >
             <Text style={[styles.ctaButtonText, { color: colors.background.primary }]}>
               Start Earning Now
             </Text>
@@ -248,6 +268,12 @@ export const SubscribeScreen = () => {
         </View>
 
       </ScrollView>
+
+      <EarningsEnrollmentModal
+        visible={enrollmentModalVisible}
+        onClose={() => setEnrollmentModalVisible(false)}
+        onSuccess={handleEnrollmentSuccess}
+      />
     </SafeAreaView>
   );
 };
