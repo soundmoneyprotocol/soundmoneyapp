@@ -128,7 +128,7 @@ export const MoreScreen: React.FC<MoreScreenProps> = ({ navigation }) => {
           subtitle: 'Discover trending musicians',
           emoji: '🌟',
           type: 'navigation',
-          action: () => console.log('Navigate to Featured Artists'),
+          action: () => navigation.navigate('FeaturedArtists'),
         },
         {
           title: 'Music Genres',
@@ -358,6 +358,7 @@ export const MoreScreen: React.FC<MoreScreenProps> = ({ navigation }) => {
           </Text>
         </View>
       </ScrollView>
+
     </SafeAreaView>
   );
 };

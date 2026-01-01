@@ -20,6 +20,7 @@ import { CreatorProgramScreen } from '../screens/CreatorProgramScreen';
 import { LiveChatScreen } from '../screens/LiveChatScreen';
 import { LiveChatInboxScreen } from '../screens/LiveChatInboxScreen';
 import { StreamingPaymentsScreen } from '../screens/StreamingPaymentsScreen';
+import { FeaturedArtistsScreen } from '../screens/FeaturedArtistsScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createStackNavigator();
@@ -36,6 +37,7 @@ const AccountStack = () => {
       <Stack.Screen name="Analytics" component={AnalyticsScreen} />
       <Stack.Screen name="LiveEvents" component={LiveEventsScreen} />
       <Stack.Screen name="CreatorProgram" component={CreatorProgramScreen} />
+      <Stack.Screen name="FeaturedArtists" component={FeaturedArtistsScreen} />
     </Stack.Navigator>
   );
 };
