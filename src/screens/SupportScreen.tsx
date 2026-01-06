@@ -108,6 +108,8 @@ export const SupportScreen: React.FC<SupportScreenProps> = ({ navigation }) => {
       navigation?.navigate('StreamingPayments');
     } else if (categoryId === '2') { // Payments & Earnings
       navigation?.navigate('Earn');
+    } else if (categoryId === '3') { // Content & Community
+      navigation?.navigate('ContentCommunityGuidelines');
     }
   };
 
