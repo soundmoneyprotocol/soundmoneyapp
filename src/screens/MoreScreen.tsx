@@ -12,6 +12,8 @@ import {
 } from 'react-native';
 import { colors, spacing, typography } from '../theme/colors';
 import { useAuth } from '../context/AuthContext';
+import { PrivacySecurityModal } from '../components/PrivacySecurityModal';
+import { SubscriptionModal } from '../components/SubscriptionModal';
 
 interface MenuSection {
   title: string;
@@ -40,6 +42,10 @@ export const MoreScreen: React.FC<MoreScreenProps> = ({ navigation }) => {
   const [autoPlay, setAutoPlay] = useState(true);
   const [highQuality, setHighQuality] = useState(false);
   const [wifiOnly, setWifiOnly] = useState(true);
+
+  // State for modals
+  const [privacyModalVisible, setPrivacyModalVisible] = useState(false);
+  const [subscriptionModalVisible, setSubscriptionModalVisible] = useState(false);
 
   const handleSignOut = async () => {
     Alert.alert(
@@ -72,14 +78,14 @@ export const MoreScreen: React.FC<MoreScreenProps> = ({ navigation }) => {
           subtitle: 'Manage your subscription plan',
           emoji: '💳',
           type: 'navigation',
-          action: () => console.log('Navigate to Subscription'),
+          action: () => setSubscriptionModalVisible(true),
         },
         {
           title: 'Privacy & Security',
           subtitle: 'Control your privacy settings',
           emoji: '🔒',
           type: 'navigation',
-          action: () => console.log('Navigate to Privacy Settings'),
+          action: () => setPrivacyModalVisible(true),
         },
       ],
     },
@@ -149,7 +155,7 @@ export const MoreScreen: React.FC<MoreScreenProps> = ({ navigation }) => {
           subtitle: 'Connect with other music lovers',
           emoji: '👥',
           type: 'navigation',
-          action: () => console.log('Navigate to Community'),
+          action: () => navigation?.navigate('Community'),
         },
       ],
     },
@@ -359,6 +365,17 @@ export const MoreScreen: React.FC<MoreScreenProps> = ({ navigation }) => {
         </View>
       </ScrollView>
 
+      {/* Privacy & Security Modal */}
+      <PrivacySecurityModal
+        visible={privacyModalVisible}
+        onClose={() => setPrivacyModalVisible(false)}
+      />
+
+      {/* Subscription Modal */}
+      <SubscriptionModal
+        visible={subscriptionModalVisible}
+        onClose={() => setSubscriptionModalVisible(false)}
+      />
     </SafeAreaView>
   );
 };
