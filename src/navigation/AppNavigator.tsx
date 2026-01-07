@@ -23,6 +23,7 @@ import { StreamingPaymentsScreen } from '../screens/StreamingPaymentsScreen';
 import { FeaturedArtistsScreen } from '../screens/FeaturedArtistsScreen';
 import { CommunityScreen } from '../screens/CommunityScreen';
 import { ContentCommunityGuidelinesScreen } from '../screens/ContentCommunityGuidelinesScreen';
+import { TechnicalSupportScreen } from '../screens/TechnicalSupportScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createStackNavigator();
@@ -54,6 +55,7 @@ const SupportStack = () => {
       <Stack.Screen name="LiveChatInbox" component={LiveChatInboxScreen} />
       <Stack.Screen name="StreamingPayments" component={StreamingPaymentsScreen} />
       <Stack.Screen name="ContentCommunityGuidelines" component={ContentCommunityGuidelinesScreen} />
+      <Stack.Screen name="TechnicalSupport" component={TechnicalSupportScreen} />
     </Stack.Navigator>
   );
 };
