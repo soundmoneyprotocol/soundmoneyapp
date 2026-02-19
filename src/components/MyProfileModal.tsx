@@ -12,8 +12,8 @@ import {
   ActivityIndicator,
   FlatList,
   Share,
-  Clipboard,
 } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, typography } from '../theme/colors';
 import { useAuth } from '../context/AuthContext';

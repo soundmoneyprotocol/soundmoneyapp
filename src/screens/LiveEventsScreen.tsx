@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -8,9 +8,12 @@ import {
   TouchableOpacity,
   ImageBackground,
   TextInput,
+  Animated,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors, spacing, typography } from '../theme/colors';
+import { useBezyPrice, useCurrentUser } from '../hooks/useApi';
+import { supabase } from '../services/supabaseService';
 
 interface LiveEventsScreenProps {
   navigation?: any;
@@ -21,36 +24,171 @@ export const LiveEventsScreen: React.FC<LiveEventsScreenProps> = ({ navigation }
   const [isFollowing, setIsFollowing] = useState(false);
   const [chatMessage, setChatMessage] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
-  const [streamingAmount, setStreamingAmount] = useState(0.00);
+  const [streamingBZYAmount, setStreamingBZYAmount] = useState(0.00);
+  const [streamStartTime, setStreamStartTime] = useState<number | null>(null);
+  const [showCelebration, setShowCelebration] = useState(false);
+  const [sessionEarnings, setSessionEarnings] = useState<{bzy: number, usd: number} | null>(null);
+  const animatedValue = useRef(new Animated.Value(0)).current;
+  const pulseAnimation = useRef(new Animated.Value(1)).current;
+  const celebrationScale = useRef(new Animated.Value(0)).current;
+
+  // BZY streaming rate configuration
+  const BZY_FLOW_RATE_PER_SECOND = 1.5; // 1.5 BZY tokens per second
+
+  // Get real-time BZY price and user data
+  const { data: bezyPrice } = useBezyPrice();
+  const { data: currentUser } = useCurrentUser();
 
   const handleFollow = () => {
     setIsFollowing(!isFollowing);
   };
 
-  const handlePlayPress = () => {
-    setIsStreaming(!isStreaming);
+  const handlePlayPress = async () => {
+    if (!isStreaming) {
+      setStreamStartTime(Date.now());
+      setIsStreaming(true);
+    } else {
+      // Stop streaming and show celebration
+      await handleStopStreaming();
+    }
   };
 
-  // Simulate real-time streaming payments (Superfluid protocol concept)
+  const handleStopStreaming = async () => {
+    if (streamingBZYAmount > 0 && currentUser) {
+      const usdValue = calculateUSDValue(streamingBZYAmount);
+
+      // Store session earnings
+      setSessionEarnings({
+        bzy: streamingBZYAmount,
+        usd: usdValue
+      });
+
+      // Save earnings to Supabase
+      await saveStreamingEarnings(streamingBZYAmount, usdValue);
+
+      // Show celebration modal
+      setShowCelebration(true);
+
+      // Trigger celebration animation
+      Animated.spring(celebrationScale, {
+        toValue: 1,
+        useNativeDriver: true,
+        tension: 100,
+        friction: 8,
+      }).start();
+    }
+
+    // Reset streaming state
+    setIsStreaming(false);
+    setStreamStartTime(null);
+    setStreamingBZYAmount(0);
+  };
+
+  const saveStreamingEarnings = async (bzyAmount: number, usdAmount: number) => {
+    if (!currentUser?.id) return;
+
+    try {
+      const { error } = await supabase
+        .from('streaming_earnings')
+        .insert([
+          {
+            user_id: currentUser.id,
+            artist_name: 'Rogue X',
+            track_name: 'Midnight Vibes (NFT Exclusive)',
+            bzy_earned: bzyAmount,
+            usd_value: usdAmount,
+            stream_duration_seconds: streamStartTime ? Math.floor((Date.now() - streamStartTime) / 1000) : 0,
+            created_at: new Date().toISOString(),
+          }
+        ]);
+
+      if (error) {
+        console.error('Error saving streaming earnings:', error);
+      } else {
+        console.log('✅ Streaming earnings saved to Supabase');
+      }
+    } catch (error) {
+      console.error('Failed to save streaming earnings:', error);
+    }
+  };
+
+  const handleCloseCelebration = () => {
+    setShowCelebration(false);
+    setSessionEarnings(null);
+    celebrationScale.setValue(0);
+  };
+
+  const handleBackPress = () => {
+    if (navigation?.goBack) {
+      navigation.goBack();
+    } else if (navigation?.navigate) {
+      navigation.navigate('Accounts');
+    }
+  };
+
+  // Flowing balance calculation (Superfluid balance dance pattern) - BZY tokens
+  const calculateFlowingBZYBalance = () => {
+    if (!isStreaming || !streamStartTime) return 0;
+    const elapsedSeconds = (Date.now() - streamStartTime) / 1000;
+    return elapsedSeconds * BZY_FLOW_RATE_PER_SECOND; // BZY tokens per second
+  };
+
+  // Calculate equivalent USD value using real-time price
+  const calculateUSDValue = (bzyAmount: number) => {
+    const rate = bezyPrice?.price_usd || 0.02; // fallback to $0.02 if price not loaded
+    return bzyAmount * rate;
+  };
+
+  // Real-time streaming animation with smoother updates
   useEffect(() => {
     let interval: NodeJS.Timeout | null = null;
+    let animationFrame: number | null = null;
 
-    if (isStreaming) {
+    if (isStreaming && streamStartTime) {
+      // Update balance more frequently for smooth animation (40ms like Superfluid docs suggest)
       interval = setInterval(() => {
-        setStreamingAmount(prev => prev + 0.01); // $0.01 per second streaming rate
-      }, 1000);
+        setStreamingBZYAmount(calculateFlowingBZYBalance());
+      }, 40);
+
+      // Pulse animation for streaming indicator
+      const pulse = () => {
+        Animated.sequence([
+          Animated.timing(pulseAnimation, {
+            toValue: 1.3,
+            duration: 600,
+            useNativeDriver: true,
+          }),
+          Animated.timing(pulseAnimation, {
+            toValue: 1,
+            duration: 600,
+            useNativeDriver: true,
+          }),
+        ]).start(() => {
+          if (isStreaming) {
+            animationFrame = requestAnimationFrame(pulse);
+          }
+        });
+      };
+      pulse();
     } else {
       if (interval) {
         clearInterval(interval);
       }
+      if (animationFrame) {
+        cancelAnimationFrame(animationFrame);
+      }
+      pulseAnimation.setValue(1);
     }
 
     return () => {
       if (interval) {
         clearInterval(interval);
       }
+      if (animationFrame) {
+        cancelAnimationFrame(animationFrame);
+      }
     };
-  }, [isStreaming]);
+  }, [isStreaming, streamStartTime]);
 
   const renderTabButton = (tab: 'Recents' | 'Live' | 'Chat') => (
     <TouchableOpacity
@@ -72,6 +210,15 @@ export const LiveEventsScreen: React.FC<LiveEventsScreenProps> = ({ navigation }
 
   return (
     <SafeAreaView style={styles.container}>
+      {/* Header with Back Button */}
+      <View style={styles.header}>
+        <TouchableOpacity style={styles.backButton} onPress={handleBackPress}>
+          <Text style={styles.backButtonText}>←</Text>
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Live Events</Text>
+        <View style={styles.headerSpacer} />
+      </View>
+
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
@@ -155,16 +302,12 @@ export const LiveEventsScreen: React.FC<LiveEventsScreenProps> = ({ navigation }
           <View style={styles.currentTrackInfo}>
             <Text style={styles.currentTrackTitle}>Midnight Vibes (NFT Exclusive)</Text>
             <Text style={styles.currentTrackArtist}>Rogue X</Text>
-            {isStreaming && (
-              <Text style={styles.streamingPaymentText}>
-                💰 Streaming: ${streamingAmount.toFixed(2)}/sec
-              </Text>
-            )}
           </View>
           <View style={styles.playingIndicator}>
-            <View style={[
+            <Animated.View style={[
               styles.playingDot,
-              isStreaming && styles.activePlayingDot
+              isStreaming && styles.activePlayingDot,
+              isStreaming && { transform: [{ scale: pulseAnimation }] }
             ]} />
           </View>
           <TouchableOpacity
@@ -178,25 +321,43 @@ export const LiveEventsScreen: React.FC<LiveEventsScreenProps> = ({ navigation }
               {isStreaming ? '⏸' : '▶'}
             </Text>
           </TouchableOpacity>
-
-          {/* Streaming Payment Visualization Overlay */}
-          {isStreaming && (
-            <View style={styles.streamingOverlay}>
-              <LinearGradient
-                colors={['rgba(0,255,136,0.2)', 'rgba(0,217,255,0.2)']}
-                style={styles.streamingGradient}
-              >
-                <Text style={styles.streamingText}>🔴 LIVE PAYMENT STREAM</Text>
-                <Text style={styles.streamingAmountText}>
-                  ${streamingAmount.toFixed(4)} USD
-                </Text>
-                <Text style={styles.streamingRateText}>
-                  Rate: $0.01/sec via Superfluid Protocol
-                </Text>
-              </LinearGradient>
-            </View>
-          )}
         </View>
+
+        {/* Floating Streaming Payment Display Box */}
+        {isStreaming && (
+          <View style={styles.streamingFloatingBox}>
+            <LinearGradient
+              colors={[colors.brand.accent + '20', colors.brand.primary + '20']}
+              style={styles.streamingBoxGradient}
+            >
+              <View style={styles.streamingBoxHeader}>
+                <Animated.View style={[
+                  styles.streamingIndicator,
+                  { transform: [{ scale: pulseAnimation }] }
+                ]}>
+                  <Text style={styles.streamingIndicatorText}>🔴</Text>
+                </Animated.View>
+                <Text style={styles.streamingBoxTitle}>LIVE PAYMENT STREAM</Text>
+              </View>
+
+              <View style={styles.streamingBoxContent}>
+                <Text style={styles.streamingBoxAmountLabel}>Streaming Earnings</Text>
+                <Text style={styles.streamingBoxAmount}>
+                  {streamingBZYAmount.toFixed(4)} BZY
+                </Text>
+                <Text style={styles.streamingBoxUSDValue}>
+                  ≈ ${calculateUSDValue(streamingBZYAmount).toFixed(6)} USD
+                </Text>
+                <Text style={styles.streamingBoxRate}>
+                  Flow Rate: {BZY_FLOW_RATE_PER_SECOND} BZY/sec
+                </Text>
+                <Text style={styles.streamingBoxProtocol}>
+                  Powered by Superfluid Protocol
+                </Text>
+              </View>
+            </LinearGradient>
+          </View>
+        )}
 
         {/* Tab Navigation */}
         <View style={styles.tabContainer}>
@@ -487,6 +648,73 @@ export const LiveEventsScreen: React.FC<LiveEventsScreenProps> = ({ navigation }
           </View>
         )}
       </ScrollView>
+
+      {/* Celebration Modal */}
+      {showCelebration && sessionEarnings && (
+        <View style={styles.celebrationOverlay}>
+          <Animated.View
+            style={[
+              styles.celebrationModal,
+              { transform: [{ scale: celebrationScale }] }
+            ]}
+          >
+            <LinearGradient
+              colors={[colors.brand.accent, colors.brand.primary, colors.brand.secondary]}
+              style={styles.celebrationGradient}
+            >
+              <View style={styles.celebrationContent}>
+                {/* Header */}
+                <Text style={styles.celebrationTitle}>🎉 Streaming Complete!</Text>
+                <Text style={styles.celebrationSubtitle}>You've earned tokens for listening</Text>
+
+                {/* Earnings Display */}
+                <View style={styles.earningsContainer}>
+                  <View style={styles.primaryEarning}>
+                    <Text style={styles.bzyAmount}>
+                      {sessionEarnings.bzy.toFixed(4)} BZY
+                    </Text>
+                    <Text style={styles.bzyLabel}>Tokens Earned</Text>
+                  </View>
+
+                  <View style={styles.secondaryEarning}>
+                    <Text style={styles.usdValue}>
+                      ≈ ${sessionEarnings.usd.toFixed(6)} USD
+                    </Text>
+                    <Text style={styles.usdLabel}>Market Value</Text>
+                  </View>
+                </View>
+
+                {/* Track Info */}
+                <View style={styles.trackInfoContainer}>
+                  <Text style={styles.trackInfoTitle}>Midnight Vibes (NFT Exclusive)</Text>
+                  <Text style={styles.trackInfoArtist}>by Rogue X</Text>
+                  <Text style={styles.streamingTime}>
+                    {streamStartTime ? Math.floor((Date.now() - streamStartTime) / 1000) : 0}s of streaming
+                  </Text>
+                </View>
+
+                {/* Success Message */}
+                <View style={styles.successMessage}>
+                  <Text style={styles.successText}>
+                    💫 Earnings saved to your wallet
+                  </Text>
+                  <Text style={styles.successSubtext}>
+                    Keep streaming to earn more BZY tokens!
+                  </Text>
+                </View>
+
+                {/* Close Button */}
+                <TouchableOpacity
+                  style={styles.celebrationCloseButton}
+                  onPress={handleCloseCelebration}
+                >
+                  <Text style={styles.celebrationCloseText}>Continue Listening</Text>
+                </TouchableOpacity>
+              </View>
+            </LinearGradient>
+          </Animated.View>
+        </View>
+      )}
     </SafeAreaView>
   );
 };
@@ -495,6 +723,36 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background.primary,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border.primary,
+  },
+  backButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.background.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  backButtonText: {
+    fontSize: 18,
+    color: colors.text.primary,
+    fontWeight: '600',
+  },
+  headerTitle: {
+    ...typography.h3,
+    color: colors.text.primary,
+    fontWeight: '700',
+  },
+  headerSpacer: {
+    width: 40,
   },
   scrollView: {
     flex: 1,
@@ -703,12 +961,6 @@ const styles = StyleSheet.create({
     ...typography.caption,
     color: colors.text.secondary,
   },
-  streamingPaymentText: {
-    ...typography.small,
-    color: colors.brand.accent,
-    fontWeight: '600',
-    marginTop: 2,
-  },
   playingIndicator: {
     marginRight: spacing.md,
   },
@@ -736,37 +988,76 @@ const styles = StyleSheet.create({
     color: colors.text.primary,
     fontSize: 14,
   },
-  streamingOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    borderRadius: 12,
+  // Floating Streaming Box Styles
+  streamingFloatingBox: {
+    marginHorizontal: spacing.lg,
+    marginVertical: spacing.md,
+    borderRadius: 16,
     overflow: 'hidden',
+    elevation: 8,
+    shadowColor: colors.brand.accent,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
   },
-  streamingGradient: {
-    flex: 1,
+  streamingBoxGradient: {
+    padding: spacing.lg,
+    borderWidth: 1,
+    borderColor: colors.brand.accent + '30',
+  },
+  streamingBoxHeader: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(0,0,0,0.7)',
+    marginBottom: spacing.md,
   },
-  streamingText: {
+  streamingIndicator: {
+    marginRight: spacing.sm,
+  },
+  streamingIndicatorText: {
+    fontSize: 12,
+  },
+  streamingBoxTitle: {
     ...typography.caption,
     color: colors.brand.accent,
-    fontWeight: '700',
-    marginBottom: 4,
-  },
-  streamingAmountText: {
-    ...typography.h3,
-    color: colors.text.primary,
     fontWeight: '800',
-    marginBottom: 2,
+    letterSpacing: 1,
   },
-  streamingRateText: {
-    ...typography.small,
+  streamingBoxContent: {
+    alignItems: 'center',
+  },
+  streamingBoxAmountLabel: {
+    ...typography.caption,
     color: colors.text.secondary,
     fontWeight: '500',
+    marginBottom: spacing.xs,
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+  },
+  streamingBoxAmount: {
+    ...typography.h2,
+    color: colors.text.primary,
+    fontWeight: '800',
+    marginBottom: spacing.xs,
+    fontFamily: 'monospace',
+  },
+  streamingBoxUSDValue: {
+    ...typography.body,
+    color: colors.text.secondary,
+    fontWeight: '500',
+    marginBottom: spacing.sm,
+    opacity: 0.8,
+  },
+  streamingBoxRate: {
+    ...typography.body,
+    color: colors.brand.accent,
+    fontWeight: '600',
+    marginBottom: spacing.xs,
+  },
+  streamingBoxProtocol: {
+    ...typography.caption,
+    color: colors.text.secondary,
+    fontWeight: '400',
+    opacity: 0.8,
   },
   tabContainer: {
     flexDirection: 'row',
@@ -975,5 +1266,153 @@ const styles = StyleSheet.create({
     ...typography.caption,
     color: colors.background.primary,
     fontWeight: '600',
+  },
+  // Celebration Modal Styles
+  celebrationOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.8)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 1000,
+  },
+  celebrationModal: {
+    width: '85%',
+    borderRadius: 24,
+    overflow: 'hidden',
+    elevation: 20,
+    shadowColor: colors.brand.accent,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.5,
+    shadowRadius: 20,
+  },
+  celebrationGradient: {
+    padding: spacing.xxl,
+  },
+  celebrationContent: {
+    alignItems: 'center',
+  },
+  celebrationTitle: {
+    ...typography.h1,
+    color: colors.text.inverse,
+    fontWeight: '800',
+    marginBottom: spacing.xs,
+    textAlign: 'center',
+  },
+  celebrationSubtitle: {
+    ...typography.body,
+    color: colors.text.inverse,
+    opacity: 0.9,
+    textAlign: 'center',
+    marginBottom: spacing.xl,
+  },
+  earningsContainer: {
+    width: '100%',
+    marginBottom: spacing.xl,
+  },
+  primaryEarning: {
+    alignItems: 'center',
+    marginBottom: spacing.lg,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    padding: spacing.lg,
+    borderRadius: 16,
+    backdropFilter: 'blur(10px)',
+  },
+  bzyAmount: {
+    ...typography.h1,
+    fontSize: 36,
+    color: colors.text.inverse,
+    fontWeight: '900',
+    marginBottom: spacing.xs,
+    fontFamily: 'monospace',
+  },
+  bzyLabel: {
+    ...typography.caption,
+    color: colors.text.inverse,
+    opacity: 0.8,
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+    fontWeight: '600',
+  },
+  secondaryEarning: {
+    alignItems: 'center',
+    padding: spacing.md,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderRadius: 12,
+  },
+  usdValue: {
+    ...typography.h3,
+    color: colors.text.inverse,
+    fontWeight: '700',
+    marginBottom: spacing.xs,
+  },
+  usdLabel: {
+    ...typography.caption,
+    color: colors.text.inverse,
+    opacity: 0.7,
+    fontWeight: '500',
+  },
+  trackInfoContainer: {
+    alignItems: 'center',
+    marginBottom: spacing.xl,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    padding: spacing.lg,
+    borderRadius: 12,
+    width: '100%',
+  },
+  trackInfoTitle: {
+    ...typography.body,
+    color: colors.text.inverse,
+    fontWeight: '700',
+    marginBottom: spacing.xs,
+    textAlign: 'center',
+  },
+  trackInfoArtist: {
+    ...typography.caption,
+    color: colors.text.inverse,
+    opacity: 0.8,
+    marginBottom: spacing.sm,
+  },
+  streamingTime: {
+    ...typography.caption,
+    color: colors.text.inverse,
+    opacity: 0.6,
+    fontWeight: '500',
+  },
+  successMessage: {
+    alignItems: 'center',
+    marginBottom: spacing.xl,
+  },
+  successText: {
+    ...typography.body,
+    color: colors.text.inverse,
+    fontWeight: '600',
+    marginBottom: spacing.xs,
+    textAlign: 'center',
+  },
+  successSubtext: {
+    ...typography.caption,
+    color: colors.text.inverse,
+    opacity: 0.8,
+    textAlign: 'center',
+  },
+  celebrationCloseButton: {
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    paddingVertical: spacing.lg,
+    paddingHorizontal: spacing.xl,
+    borderRadius: 16,
+    width: '100%',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.3)',
+  },
+  celebrationCloseText: {
+    ...typography.body,
+    color: colors.text.inverse,
+    fontWeight: '700',
+    fontSize: 18,
   },
 });

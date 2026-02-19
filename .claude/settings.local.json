@@ -45,7 +45,12 @@
       "WebFetch(domain:docs.saga.xyz)",
       "Bash(npm search:*)",
       "Bash(EXPO_DEVTOOLS_LISTEN_ADDRESS=127.0.0.1:8083 npx expo run:ios)",
-      "Bash(EXPO_DEVTOOLS_LISTEN_ADDRESS=127.0.0.1:8084 npx expo run:ios)"
+      "Bash(EXPO_DEVTOOLS_LISTEN_ADDRESS=127.0.0.1:8084 npx expo run:ios)",
+      "Bash(killall:*)",
+      "Bash(EXPO_DEVTOOLS_LISTEN_ADDRESS=127.0.0.1:8084 npx expo start --clear --reset-cache --port 8084)",
+      "Bash(npx expo run:ios:*)",
+      "Bash(xcrun simctl install:*)",
+      "WebFetch(domain:docs.magic.link)"
     ],
     "deny": [],
     "ask": []
