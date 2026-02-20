@@ -50,7 +50,8 @@
       "Bash(EXPO_DEVTOOLS_LISTEN_ADDRESS=127.0.0.1:8084 npx expo start --clear --reset-cache --port 8084)",
       "Bash(npx expo run:ios:*)",
       "Bash(xcrun simctl install:*)",
-      "WebFetch(domain:docs.magic.link)"
+      "WebFetch(domain:docs.magic.link)",
+      "WebFetch(domain:audiusproject.github.io)"
     ],
     "deny": [],
     "ask": []

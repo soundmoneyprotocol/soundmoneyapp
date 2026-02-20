@@ -112,9 +112,10 @@ class ApiService {
   }
 
   // BEZY Token Operations
-  async getBezyPrice(): Promise<ApiResponse<BezyPriceResponse>> {
-    return this.makeRequest('/bezy/price');
-  }
+  // COMMENTED OUT: BZY price API requests - will be re-enabled when BZY is live on mainnet
+  // async getBezyPrice(): Promise<ApiResponse<BezyPriceResponse>> {
+  //   return this.makeRequest('/bezy/price');
+  // }
 
   async getBezyBalance(userId: string): Promise<ApiResponse<BezyBalanceResponse>> {
     return this.makeRequest(`/bezy/balance/${userId}`);

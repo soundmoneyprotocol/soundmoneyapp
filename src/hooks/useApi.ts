@@ -9,35 +9,51 @@ interface UseApiResult<T> {
   refetch: () => Promise<void>;
 }
 
+// COMMENTED OUT: BZY price hook - will be re-enabled when BZY is live on mainnet
 // Hook for BEZY price
+// export function useBezyPrice(): UseApiResult<{ price_usd: number; last_updated: string }> {
+//   const [data, setData] = useState<{ price_usd: number; last_updated: string } | null>(null);
+//   const [loading, setLoading] = useState(true);
+//   const [error, setError] = useState<string | null>(null);
+//
+//   const fetchData = useCallback(async () => {
+//     try {
+//       setLoading(true);
+//       setError(null);
+//
+//       const result = await apiService.getBezyPrice();
+//       if (result.success) {
+//         setData(result.data!);
+//       } else {
+//         setError(result.error || 'Failed to fetch BEZY price');
+//       }
+//     } catch (err) {
+//       setError(err instanceof Error ? err.message : 'Failed to fetch data');
+//     } finally {
+//       setLoading(false);
+//     }
+//   }, []);
+//
+//   useEffect(() => {
+//     fetchData();
+//   }, [fetchData]);
+//
+//   return { data, loading, error, refetch: fetchData };
+// }
+
+// Fallback hook for BEZY price - returns default values
 export function useBezyPrice(): UseApiResult<{ price_usd: number; last_updated: string }> {
-  const [data, setData] = useState<{ price_usd: number; last_updated: string } | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [data] = useState<{ price_usd: number; last_updated: string }>({
+    price_usd: 0.02,
+    last_updated: new Date().toISOString(),
+  });
 
-  const fetchData = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-
-      const result = await apiService.getBezyPrice();
-      if (result.success) {
-        setData(result.data!);
-      } else {
-        setError(result.error || 'Failed to fetch BEZY price');
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch data');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchData();
-  }, [fetchData]);
-
-  return { data, loading, error, refetch: fetchData };
+  return {
+    data,
+    loading: false,
+    error: null,
+    refetch: async () => {}
+  };
 }
 
 // Hook for BEZY balance

@@ -10,8 +10,10 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, typography } from '../theme/colors';
-import { useCurrentUser, useBezyPrice } from '../hooks/useApi';
+import { useBezyPrice } from '../hooks/useApi';
+import { useAuth } from '../context/AuthContext';
 import { supabase } from '../services/supabaseService';
+import { streamingHistoryService, StreamRecord } from '../services/streamingHistoryService';
 
 interface StreamingEarning {
   id: string;
@@ -22,6 +24,7 @@ interface StreamingEarning {
   usd_value: number;
   stream_duration_seconds: number;
   created_at: string;
+  source: 'supabase' | 'local';
 }
 
 interface DashboardScreenProps {
@@ -29,34 +32,109 @@ interface DashboardScreenProps {
 }
 
 export const DashboardScreen: React.FC<DashboardScreenProps> = ({ navigation }) => {
-  const { user } = useCurrentUser();
+  const { user } = useAuth();
   const { data: bezyPriceData } = useBezyPrice();
   const [earnings, setEarnings] = useState<StreamingEarning[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleBack = () => {
     navigation.goBack();
   };
 
+  const convertStreamRecordToEarning = (record: StreamRecord): StreamingEarning => {
+    return {
+      id: record.id,
+      user_id: record.userId,
+      artist_name: record.artist,
+      track_name: record.contentTitle,
+      bzy_earned: parseFloat(record.amount),
+      usd_value: parseFloat(record.amount) * 0.02, // Using fallback price
+      stream_duration_seconds: record.duration,
+      created_at: record.startTime,
+      source: 'local',
+    };
+  };
+
   const fetchStreamingEarnings = async () => {
-    if (!user?.id) return;
+    if (!user?.id) {
+      console.log('⚠️ Dashboard: No user ID available');
+      setLoading(false);
+      setError('No user logged in');
+      return;
+    }
 
     try {
       setLoading(true);
-      const { data, error } = await supabase
-        .from('streaming_earnings')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false });
+      setError(null);
+      console.log(`📊 Dashboard: Fetching earnings for user ID: ${user.id}`);
 
-      if (error) {
-        console.error('Error fetching streaming earnings:', error);
-      } else {
-        setEarnings(data || []);
+      const earningsData: StreamingEarning[] = [];
+
+      // Fetch from Supabase
+      try {
+        console.log('📊 Dashboard: Fetching from Supabase streaming_earnings table...');
+        const { data: supabaseData, error: supabaseError } = await supabase
+          .from('streaming_earnings')
+          .select('*')
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: false });
+
+        if (supabaseError) {
+          console.warn('⚠️ Dashboard: Supabase fetch error:', supabaseError);
+        } else if (supabaseData) {
+          console.log(`✅ Dashboard: Found ${supabaseData.length} records in Supabase`);
+          earningsData.push(
+            ...supabaseData.map(item => ({
+              ...item,
+              source: 'supabase' as const,
+            }))
+          );
+        } else {
+          console.log('ℹ️ Dashboard: No Supabase records found');
+        }
+      } catch (error) {
+        console.error('❌ Dashboard: Error fetching from Supabase:', error);
       }
+
+      // Fetch from local streaming history service
+      try {
+        console.log(`📊 Dashboard: Fetching from streamingHistoryService for user ${user.id}...`);
+        const userStreams = await streamingHistoryService.getUserStreams(user.id);
+        console.log(`✅ Dashboard: Retrieved ${userStreams.length} streams from service`);
+
+        if (userStreams.length > 0) {
+          console.log('📋 Stream details:', userStreams.map(s => ({
+            id: s.id,
+            title: s.contentTitle,
+            artist: s.artist,
+            amount: s.amount,
+            duration: s.duration,
+          })));
+        }
+
+        const localEarnings = userStreams
+          .filter(record => record.status === 'completed')
+          .map(convertStreamRecordToEarning);
+
+        console.log(`📊 Dashboard: Converted ${localEarnings.length} completed streams`);
+        earningsData.push(...localEarnings);
+      } catch (error) {
+        console.error('❌ Dashboard: Error fetching from streaming history service:', error);
+      }
+
+      // Sort by date descending and remove duplicates
+      const uniqueEarnings = Array.from(
+        new Map(earningsData.map(item => [item.id, item])).values()
+      ).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+
+      console.log(`📊 Dashboard: Total unique earnings: ${uniqueEarnings.length}`);
+      setEarnings(uniqueEarnings);
     } catch (error) {
-      console.error('Error:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      console.error('❌ Dashboard: Error:', error);
+      setError(errorMessage);
     } finally {
       setLoading(false);
     }
@@ -69,7 +147,10 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ navigation }) 
   };
 
   useEffect(() => {
-    fetchStreamingEarnings();
+    console.log('📊 Dashboard: Component mounted, user ID:', user?.id);
+    if (user?.id) {
+      fetchStreamingEarnings();
+    }
   }, [user?.id]);
 
   const formatDate = (dateString: string) => {
@@ -83,9 +164,12 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ navigation }) 
   };
 
   const formatDuration = (seconds: number) => {
+    if (seconds < 60) {
+      return `${seconds}s`;
+    }
     const minutes = Math.floor(seconds / 60);
     const remainingSeconds = seconds % 60;
-    return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
+    return `${minutes}m ${remainingSeconds}s`;
   };
 
   const calculateTotalBZY = () => {
@@ -97,6 +181,10 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ navigation }) 
       return calculateTotalBZY() * bezyPriceData.price_usd;
     }
     return earnings.reduce((total, earning) => total + earning.usd_value, 0);
+  };
+
+  const calculateTotalStreamTime = () => {
+    return earnings.reduce((total, item) => total + item.stream_duration_seconds, 0);
   };
 
   const renderEarningItem = (item: StreamingEarning, index: number) => (
@@ -111,27 +199,36 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ navigation }) 
           </Text>
           <View style={styles.metaInfo}>
             <Text style={styles.duration}>
-              {formatDuration(item.stream_duration_seconds)}
+              ⏱️ {formatDuration(item.stream_duration_seconds)}
             </Text>
             <Text style={styles.date}>{formatDate(item.created_at)}</Text>
+            {item.source === 'local' && (
+              <View style={styles.localBadge}>
+                <Text style={styles.localBadgeText}>local</Text>
+              </View>
+            )}
           </View>
         </View>
 
         <View style={styles.earningInfo}>
           <Text style={styles.bzyAmount}>
-            +{item.bzy_earned.toFixed(2)} BZY
+            +{item.bzy_earned.toFixed(4)} BZY
           </Text>
           <Text style={styles.usdAmount}>
             ${bezyPriceData
-              ? (item.bzy_earned * bezyPriceData.price_usd).toFixed(2)
-              : item.usd_value.toFixed(2)
+              ? (item.bzy_earned * bezyPriceData.price_usd).toFixed(4)
+              : item.usd_value.toFixed(4)
             }
           </Text>
         </View>
       </View>
 
       <View style={styles.earningIcon}>
-        <Ionicons name="musical-notes" size={16} color={colors.brand.accent} />
+        <Ionicons
+          name={item.source === 'local' ? 'phone' : 'cloud'}
+          size={16}
+          color={colors.brand.accent}
+        />
       </View>
     </View>
   );
@@ -162,7 +259,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ navigation }) 
             <View style={styles.summaryContent}>
               <Text style={styles.summaryLabel}>Total BZY Earned</Text>
               <Text style={styles.summaryValue}>
-                {calculateTotalBZY().toFixed(2)}
+                {calculateTotalBZY().toFixed(4)}
               </Text>
             </View>
             <Ionicons name="trending-up" size={24} color={colors.background.primary} />
@@ -172,7 +269,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ navigation }) 
             <View style={styles.summaryContent}>
               <Text style={styles.summaryLabel}>Total USD Value</Text>
               <Text style={styles.summaryValue}>
-                ${calculateTotalUSD().toFixed(2)}
+                ${calculateTotalUSD().toFixed(4)}
               </Text>
             </View>
             <Ionicons name="wallet" size={24} color={colors.background.primary} />
@@ -198,14 +295,24 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ navigation }) 
 
           {loading && earnings.length === 0 ? (
             <View style={styles.loadingContainer}>
-              <Text style={styles.loadingText}>Loading earnings...</Text>
+              <Ionicons name="hourglass" size={32} color={colors.text.secondary} />
+              <Text style={styles.loadingText}>Loading streaming history...</Text>
+              <Text style={styles.loadingSubtext}>This may take a moment</Text>
+            </View>
+          ) : error && earnings.length === 0 ? (
+            <View style={styles.errorContainer}>
+              <Ionicons name="alert-circle" size={32} color={colors.error} />
+              <Text style={styles.errorText}>Error: {error}</Text>
+              <TouchableOpacity style={styles.retryButton} onPress={onRefresh}>
+                <Text style={styles.retryButtonText}>Retry</Text>
+              </TouchableOpacity>
             </View>
           ) : earnings.length === 0 ? (
             <View style={styles.emptyContainer}>
               <Ionicons name="musical-notes-outline" size={48} color={colors.text.secondary} />
-              <Text style={styles.emptyTitle}>No streaming earnings yet</Text>
+              <Text style={styles.emptyTitle}>No streaming history yet</Text>
               <Text style={styles.emptyMessage}>
-                Start streaming music to see your earnings appear here!
+                Start streaming music or live events to see your earnings appear here!
               </Text>
             </View>
           ) : (
@@ -222,17 +329,27 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({ navigation }) 
           <View style={styles.statsGrid}>
             <View style={styles.statItem}>
               <Text style={styles.statValue}>{earnings.length}</Text>
-              <Text style={styles.statLabel}>Total Sessions</Text>
+              <Text style={styles.statLabel}>Total Streams</Text>
             </View>
 
             <View style={styles.statItem}>
               <Text style={styles.statValue}>
-                {earnings.reduce((total, item) => total + item.stream_duration_seconds, 0) > 0
-                  ? formatDuration(earnings.reduce((total, item) => total + item.stream_duration_seconds, 0))
-                  : '0:00'
+                {calculateTotalStreamTime() > 0
+                  ? `${Math.floor(calculateTotalStreamTime() / 60)}m`
+                  : '0m'
                 }
               </Text>
               <Text style={styles.statLabel}>Total Time</Text>
+            </View>
+
+            <View style={styles.statItem}>
+              <Text style={styles.statValue}>
+                {earnings.length > 0
+                  ? (calculateTotalBZY() / earnings.length).toFixed(2)
+                  : '0'
+                }
+              </Text>
+              <Text style={styles.statLabel}>Avg BZY/Stream</Text>
             </View>
           </View>
         </View>
@@ -340,6 +457,34 @@ const styles = StyleSheet.create({
   loadingText: {
     ...typography.body,
     color: colors.text.secondary,
+    marginTop: spacing.md,
+  },
+  loadingSubtext: {
+    ...typography.caption,
+    color: colors.text.secondary,
+    marginTop: spacing.sm,
+  },
+  errorContainer: {
+    alignItems: 'center',
+    padding: spacing.xl,
+  },
+  errorText: {
+    ...typography.body,
+    color: colors.error,
+    marginTop: spacing.md,
+    textAlign: 'center',
+  },
+  retryButton: {
+    marginTop: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    backgroundColor: colors.brand.accent,
+    borderRadius: 8,
+  },
+  retryButtonText: {
+    ...typography.body,
+    color: colors.background.primary,
+    fontWeight: '600',
   },
   emptyContainer: {
     alignItems: 'center',
@@ -392,6 +537,8 @@ const styles = StyleSheet.create({
   metaInfo: {
     flexDirection: 'row',
     gap: spacing.sm,
+    alignItems: 'center',
+    flexWrap: 'wrap',
   },
   duration: {
     ...typography.caption,
@@ -401,6 +548,18 @@ const styles = StyleSheet.create({
   date: {
     ...typography.caption,
     color: colors.text.secondary,
+  },
+  localBadge: {
+    backgroundColor: colors.brand.accent + '20',
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  localBadgeText: {
+    ...typography.small,
+    color: colors.brand.accent,
+    fontWeight: '600',
+    fontSize: 10,
   },
   earningInfo: {
     alignItems: 'flex-end',

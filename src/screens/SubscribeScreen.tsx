@@ -60,7 +60,7 @@ export const SubscribeScreen = () => {
     {
       id: '04',
       title: 'HOW IT WORKS?',
-      description: 'Streaming subscriptions and cashback revenue share are paid and distributed every second, powered by Superfluid.\nEvery day is payday.',
+      description: 'Streaming subscriptions and cashback revenue share are paid and distributed every second, powered by SoundMoney Protocol.\nEvery day is payday.',
       color: colors.brand.accent, // Green
       borderColor: '#4EFF57',
       shadowColor: 'rgba(78,255,87,0.24)',

@@ -1,7 +1,7 @@
 {
   "name": "soundmoney-backend",
   "version": "1.0.0",
-  "description": "SoundMoney Backend API with Stripe and Superfluid integration",
+  "description": "SoundMoney Backend API with Stripe and SoundMoney Protocol integration",
   "main": "dist/server.js",
   "scripts": {
     "start": "node dist/server.js",
@@ -43,7 +43,7 @@
   "keywords": [
     "soundmoney",
     "stripe",
-    "superfluid",
+    "soundmoney-protocol",
     "crypto",
     "payments",
     "api"

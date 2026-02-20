@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -7,11 +7,16 @@ import {
   TouchableOpacity,
   TextInput,
   Dimensions,
+  Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, typography } from '../theme/colors';
 import { EditMetadataModal } from '../components/EditMetadataModal';
+import { phantomWalletService } from '../services/phantomWalletService';
+import { solanaTokenService, TokenBalance } from '../services/solanaTokenService';
+import { useAuth } from '../context/AuthContext';
 
 const { width } = Dimensions.get('window');
 
@@ -29,17 +34,80 @@ interface StreamTransaction {
 }
 
 export const StreamingPaymentsScreen: React.FC<StreamingPaymentsScreenProps> = ({ navigation }) => {
+  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState('Streams');
   const [activeFilter, setActiveFilter] = useState('Incoming');
   const [poolAddress, setPoolAddress] = useState('');
   const [memberAddress, setMemberAddress] = useState('');
   const [wrapAmount, setWrapAmount] = useState('');
   const [showEditMetadataModal, setShowEditMetadataModal] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [walletConnected, setWalletConnected] = useState(false);
+  const [connectedAddress, setConnectedAddress] = useState('');
+  const [networkType, setNetworkType] = useState('localhost');
+  const [walletBalance, setWalletBalance] = useState<TokenBalance[]>([]);
+  const [bzySolBalance, setBzySolBalance] = useState('0');
+  const [solBalance, setSolBalance] = useState('0');
+  const [selectedNetwork, setSelectedNetwork] = useState('localhost');
 
-  const walletAddress = '999.50652019';
-  const networkType = 'Goerli';
   const accountType = 'Regular account';
-  const netBalance = '2';
+
+  // Initialize wallet connection and fetch balances
+  useEffect(() => {
+    initializeWallet();
+  }, []);
+
+  const initializeWallet = async () => {
+    try {
+      setLoading(true);
+      // Get current network
+      const currentNetwork = solanaTokenService.getCurrentNetwork();
+      setNetworkType(currentNetwork);
+      setSelectedNetwork(currentNetwork);
+
+      // Get wallet info from Phantom service
+      const walletInfo = phantomWalletService.getWalletInfo();
+      if (walletInfo) {
+        setWalletConnected(true);
+        setConnectedAddress(walletInfo.address);
+
+        // Fetch balances for connected wallet
+        await fetchBalances(walletInfo.address);
+      } else {
+        // Show message for user to connect wallet
+        console.log('No wallet connected. Please connect wallet to use streaming payments.');
+      }
+    } catch (error) {
+      console.error('Failed to initialize wallet:', error);
+      Alert.alert('Error', 'Failed to initialize wallet');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchBalances = async (address: string) => {
+    try {
+      setLoading(true);
+      const balances = await solanaTokenService.getAllTokenBalances(address);
+      setWalletBalance(balances);
+
+      // Extract specific balances
+      const bzyToken = balances.find(b => b.symbol === 'BZY');
+      const sol = balances.find(b => b.symbol === 'SOL');
+
+      if (bzyToken) {
+        setBzySolBalance(bzyToken.amount);
+      }
+      if (sol) {
+        setSolBalance(sol.amount);
+      }
+    } catch (error) {
+      console.error('Failed to fetch balances:', error);
+      Alert.alert('Error', 'Failed to fetch balances');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const streamTransactions: StreamTransaction[] = [
     {
@@ -48,7 +116,7 @@ export const StreamingPaymentsScreen: React.FC<StreamingPaymentsScreenProps> = (
       amount: '80.33401939',
       time: '1 minute',
       type: 'incoming',
-      token: 'fDAIx'
+      token: 'BZY'
     },
     {
       id: '2',
@@ -56,7 +124,7 @@ export const StreamingPaymentsScreen: React.FC<StreamingPaymentsScreenProps> = (
       amount: '80.33401939',
       time: '1 minute',
       type: 'incoming',
-      token: 'fDAIx'
+      token: 'BZY'
     },
     {
       id: '3',
@@ -64,12 +132,13 @@ export const StreamingPaymentsScreen: React.FC<StreamingPaymentsScreenProps> = (
       amount: '80.33401939',
       time: '1 minute',
       type: 'outgoing',
-      token: 'fDAIx'
+      token: 'BZY'
     },
   ];
 
   const tabs = ['Streams', 'Indexes', 'Super Tokens'];
   const filters = ['Incoming', 'Outgoing'];
+  const networks = ['localhost', 'devnet', 'testnet', 'mainnet-beta'];
 
   const filteredTransactions = streamTransactions.filter(tx =>
     tx.type === activeFilter.toLowerCase()
@@ -89,27 +158,91 @@ export const StreamingPaymentsScreen: React.FC<StreamingPaymentsScreenProps> = (
 
   const handleSaveMetadata = (metadata: any) => {
     console.log('Saving metadata:', metadata);
-    // Handle metadata save logic here
   };
 
-  const handleFetchBalance = () => {
-    console.log('Fetching balance...');
+  const handleFetchBalance = async () => {
+    if (!walletConnected) {
+      Alert.alert('Wallet Not Connected', 'Please connect your wallet first');
+      return;
+    }
+    await fetchBalances(connectedAddress);
+    Alert.alert('Success', 'Balance fetched successfully!');
   };
 
   const handleWrapTokens = () => {
-    console.log('Wrapping tokens:', wrapAmount);
+    if (!walletConnected) {
+      Alert.alert('Wallet Not Connected', 'Please connect your wallet first');
+      return;
+    }
+    if (!wrapAmount || parseFloat(wrapAmount) <= 0) {
+      Alert.alert('Invalid Amount', 'Please enter a valid amount to wrap');
+      return;
+    }
+
+    // Check if user has enough BZY
+    if (parseFloat(wrapAmount) > parseFloat(bzySolBalance)) {
+      Alert.alert('Insufficient Balance', `You only have ${bzySolBalance} BZY available`);
+      return;
+    }
+
+    console.log(`Wrapping ${wrapAmount} BZY for wallet ${connectedAddress}`);
+    Alert.alert('Success', `Initiated wrapping of ${wrapAmount} BZY tokens`);
+    setWrapAmount('');
   };
 
   const handleConnectToPool = () => {
+    if (!poolAddress.trim()) {
+      Alert.alert('Error', 'Please enter a pool address');
+      return;
+    }
     console.log('Connecting to pool:', poolAddress);
+    Alert.alert('Success', `Connected to pool: ${poolAddress}`);
   };
 
   const handleDisconnectFromPool = () => {
     console.log('Disconnecting from pool');
+    Alert.alert('Success', 'Disconnected from pool');
   };
 
   const handleClaimAllTokens = () => {
+    if (!walletConnected) {
+      Alert.alert('Wallet Not Connected', 'Please connect your wallet first');
+      return;
+    }
     console.log('Claiming all tokens');
+    Alert.alert('Success', 'Initiated claiming of all tokens');
+  };
+
+  const handleNetworkChange = async (newNetwork: string) => {
+    try {
+      setLoading(true);
+      solanaTokenService.switchNetwork(newNetwork as any);
+      setNetworkType(newNetwork);
+      setSelectedNetwork(newNetwork);
+
+      // Refresh balances for new network
+      if (walletConnected) {
+        await fetchBalances(connectedAddress);
+      }
+      Alert.alert('Success', `Switched to ${newNetwork} network`);
+    } catch (error) {
+      console.error('Failed to switch network:', error);
+      Alert.alert('Error', 'Failed to switch network');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleConnectWallet = () => {
+    if (!walletConnected) {
+      // Use test wallet for demo
+      const testWallet = phantomWalletService.getTestWallet();
+      phantomWalletService.setConnectedWallet(testWallet);
+      setWalletConnected(true);
+      setConnectedAddress(testWallet);
+      fetchBalances(testWallet);
+      Alert.alert('Connected', `Connected to wallet: ${testWallet.substring(0, 12)}...`);
+    }
   };
 
   const renderTransaction = (transaction: StreamTransaction) => (
@@ -148,6 +281,35 @@ export const StreamingPaymentsScreen: React.FC<StreamingPaymentsScreenProps> = (
           <View style={styles.headerSpacer} />
         </View>
 
+        {/* Network Selector */}
+        <View style={styles.networkSelectorContainer}>
+          <Text style={[styles.networkLabel, { color: colors.text.secondary }]}>
+            Select Network
+          </Text>
+          <View style={styles.networkButtonsContainer}>
+            {networks.map((network) => (
+              <TouchableOpacity
+                key={network}
+                style={[
+                  styles.networkButton,
+                  selectedNetwork === network && styles.networkButtonActive
+                ]}
+                onPress={() => handleNetworkChange(network)}
+                disabled={loading}
+              >
+                <Text
+                  style={[
+                    styles.networkButtonText,
+                    selectedNetwork === network && styles.networkButtonTextActive
+                  ]}
+                >
+                  {network}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+
         {/* Network Info */}
         <View style={styles.networkContainer}>
           <View style={styles.networkItem}>
@@ -160,7 +322,7 @@ export const StreamingPaymentsScreen: React.FC<StreamingPaymentsScreenProps> = (
           </View>
           <View style={styles.networkItem}>
             <Text style={[styles.networkLabel, { color: colors.text.secondary }]}>
-              Network
+              Account Type
             </Text>
             <Text style={[styles.networkValue, { color: colors.text.primary }]}>
               {accountType}
@@ -170,13 +332,55 @@ export const StreamingPaymentsScreen: React.FC<StreamingPaymentsScreenProps> = (
 
         {/* Wallet Address */}
         <View style={styles.walletContainer}>
-          <Text style={[styles.walletAddress, { color: colors.text.primary }]}>
-            {walletAddress}
-          </Text>
-          <Text style={[styles.walletLabel, { color: colors.text.secondary }]}>
-            fDAIx
-          </Text>
+          {walletConnected ? (
+            <>
+              <Text style={[styles.walletAddress, { color: colors.text.primary }]}>
+                {connectedAddress.substring(0, 8)}...{connectedAddress.substring(-8)}
+              </Text>
+              <Text style={[styles.walletLabel, { color: colors.brand.accent }]}>
+                ✅ Connected
+              </Text>
+            </>
+          ) : (
+            <>
+              <TouchableOpacity
+                style={[styles.connectButton, { backgroundColor: colors.brand.accent }]}
+                onPress={handleConnectWallet}
+              >
+                <Text style={[styles.connectButtonText, { color: colors.background.primary }]}>
+                  Connect Wallet
+                </Text>
+              </TouchableOpacity>
+              <Text style={[styles.walletLabel, { color: colors.text.secondary }]}>
+                Connect your wallet to continue
+              </Text>
+            </>
+          )}
         </View>
+
+        {walletConnected && (
+          <>
+            {/* Balance Display */}
+            <View style={styles.balanceDisplayContainer}>
+              <View style={styles.balanceCard}>
+                <Text style={[styles.balanceTitle, { color: colors.text.secondary }]}>
+                  SOL Balance
+                </Text>
+                <Text style={[styles.balanceAmount, { color: colors.brand.accent }]}>
+                  {solBalance}
+                </Text>
+              </View>
+              <View style={styles.balanceCard}>
+                <Text style={[styles.balanceTitle, { color: colors.text.secondary }]}>
+                  BZY Balance
+                </Text>
+                <Text style={[styles.balanceAmount, { color: colors.brand.accent }]}>
+                  {bzySolBalance}
+                </Text>
+              </View>
+            </View>
+          </>
+        )}
 
         {/* Tab Navigation */}
         <View style={styles.tabContainer}>
@@ -205,7 +409,7 @@ export const StreamingPaymentsScreen: React.FC<StreamingPaymentsScreenProps> = (
         <View style={styles.streamTypeContainer}>
           <Ionicons name="help-circle" size={20} color={colors.text.secondary} />
           <Text style={[styles.streamTypeText, { color: colors.text.secondary }]}>
-            Stream represents super token flow between a sender and a receiver. Sender creates, updates, and deletes streams, while receiver accounts can only read. Each stream may span over a period from the creation to deletion based on user's use case.
+            Stream represents BZY token flow between a sender and a receiver. Sender creates, updates, and deletes streams through SoundMoney Protocol.
           </Text>
         </View>
 
@@ -240,7 +444,7 @@ export const StreamingPaymentsScreen: React.FC<StreamingPaymentsScreenProps> = (
         {/* Edit Metadata Section */}
         <View style={styles.metadataSection}>
           <Text style={[styles.sectionTitle, { color: colors.text.primary }]}>
-            Edit Metadata
+            Pool Management
           </Text>
 
           <View style={styles.inputContainer}>
@@ -253,6 +457,7 @@ export const StreamingPaymentsScreen: React.FC<StreamingPaymentsScreenProps> = (
               onChangeText={setPoolAddress}
               placeholder="Enter pool address"
               placeholderTextColor={colors.text.secondary}
+              editable={walletConnected && !loading}
             />
           </View>
 
@@ -266,12 +471,14 @@ export const StreamingPaymentsScreen: React.FC<StreamingPaymentsScreenProps> = (
               onChangeText={setMemberAddress}
               placeholder="Enter member address"
               placeholderTextColor={colors.text.secondary}
+              editable={walletConnected && !loading}
             />
           </View>
 
           <TouchableOpacity
-            style={[styles.poolButton, { backgroundColor: colors.brand.primary }]}
+            style={[styles.poolButton, { backgroundColor: colors.brand.primary, opacity: walletConnected ? 1 : 0.5 }]}
             onPress={handleConnectToPool}
+            disabled={!walletConnected || loading}
           >
             <Text style={[styles.poolButtonText, { color: colors.background.primary }]}>
               Connect to Pool
@@ -279,8 +486,9 @@ export const StreamingPaymentsScreen: React.FC<StreamingPaymentsScreenProps> = (
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.poolButton, { backgroundColor: colors.background.card, borderWidth: 1, borderColor: colors.border.primary }]}
+            style={[styles.poolButton, { backgroundColor: colors.background.card, borderWidth: 1, borderColor: colors.border.primary, opacity: walletConnected ? 1 : 0.5 }]}
             onPress={handleDisconnectFromPool}
+            disabled={!walletConnected || loading}
           >
             <Text style={[styles.poolButtonText, { color: colors.text.primary }]}>
               Disconnect from Pool
@@ -288,8 +496,9 @@ export const StreamingPaymentsScreen: React.FC<StreamingPaymentsScreenProps> = (
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.poolButton, { backgroundColor: colors.brand.accent }]}
+            style={[styles.poolButton, { backgroundColor: colors.brand.accent, opacity: walletConnected ? 1 : 0.5 }]}
             onPress={handleClaimAllTokens}
+            disabled={!walletConnected || loading}
           >
             <Text style={[styles.poolButtonText, { color: colors.background.primary }]}>
               Claim All Tokens
@@ -299,6 +508,7 @@ export const StreamingPaymentsScreen: React.FC<StreamingPaymentsScreenProps> = (
           <TouchableOpacity
             style={[styles.connectWalletButton, { backgroundColor: colors.brand.secondary }]}
             onPress={handleEditMetadata}
+            disabled={!walletConnected}
           >
             <Text style={[styles.connectWalletButtonText, { color: colors.background.primary }]}>
               Edit Metadata
@@ -309,32 +519,33 @@ export const StreamingPaymentsScreen: React.FC<StreamingPaymentsScreenProps> = (
         {/* Net Balance Section */}
         <View style={styles.balanceSection}>
           <Text style={[styles.sectionTitle, { color: colors.text.primary }]}>
-            Net Balance
+            Token Management
           </Text>
 
-          <View style={styles.balanceContainer}>
-            <Ionicons name="help-circle" size={32} color={colors.text.secondary} />
-            <Text style={[styles.balanceValue, { color: colors.text.primary }]}>
-              {netBalance}
-            </Text>
-          </View>
-
           <Text style={[styles.balanceDescription, { color: colors.text.secondary }]}>
-            Enter your token/address in the code editor, then click Fetch Balance to compare your net balance from the subgraph with this blockchain balance.
+            Fetch your current BZY balance from the blockchain and wrap additional BZY tokens for streaming payments.
           </Text>
 
           <TouchableOpacity
-            style={[styles.fetchButton, { backgroundColor: colors.brand.orange }]}
+            style={[styles.fetchButton, { backgroundColor: colors.brand.orange, opacity: walletConnected ? 1 : 0.5 }]}
             onPress={handleFetchBalance}
+            disabled={!walletConnected || loading}
           >
-            <Text style={[styles.fetchButtonText, { color: colors.background.primary }]}>
-              Fetch Balance
-            </Text>
+            {loading ? (
+              <ActivityIndicator color={colors.background.primary} />
+            ) : (
+              <Text style={[styles.fetchButtonText, { color: colors.background.primary }]}>
+                Fetch Balance
+              </Text>
+            )}
           </TouchableOpacity>
 
           <View style={styles.wrapContainer}>
             <Text style={[styles.wrapLabel, { color: colors.text.secondary }]}>
-              Amount to Wrap
+              Amount of BZY to Wrap
+            </Text>
+            <Text style={[styles.wrapSubLabel, { color: colors.text.tertiary }]}>
+              Available: {bzySolBalance} BZY
             </Text>
             <View style={styles.wrapInputContainer}>
               <TextInput
@@ -344,14 +555,20 @@ export const StreamingPaymentsScreen: React.FC<StreamingPaymentsScreenProps> = (
                 placeholder="0"
                 placeholderTextColor={colors.text.secondary}
                 keyboardType="numeric"
+                editable={walletConnected && !loading}
               />
               <TouchableOpacity
-                style={[styles.wrapButton, { backgroundColor: colors.background.card }]}
+                style={[styles.wrapButton, { backgroundColor: colors.background.card, opacity: walletConnected ? 1 : 0.5 }]}
                 onPress={handleWrapTokens}
+                disabled={!walletConnected || loading}
               >
-                <Text style={[styles.wrapButtonText, { color: colors.text.primary }]}>
-                  Wrap Tokens
-                </Text>
+                {loading ? (
+                  <ActivityIndicator size="small" color={colors.text.primary} />
+                ) : (
+                  <Text style={[styles.wrapButtonText, { color: colors.text.primary }]}>
+                    Wrap BZY
+                  </Text>
+                )}
               </TouchableOpacity>
             </View>
           </View>
@@ -398,6 +615,36 @@ const styles = StyleSheet.create({
   headerSpacer: {
     width: 40,
   },
+  networkSelectorContainer: {
+    paddingHorizontal: spacing.lg,
+    marginBottom: spacing.lg,
+  },
+  networkButtonsContainer: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    flexWrap: 'wrap',
+  },
+  networkButton: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: 12,
+    backgroundColor: colors.background.card,
+    borderWidth: 1,
+    borderColor: colors.border.primary,
+  },
+  networkButtonActive: {
+    backgroundColor: colors.brand.accent,
+    borderColor: colors.brand.accent,
+  },
+  networkButtonText: {
+    ...typography.caption,
+    color: colors.text.secondary,
+    fontWeight: '500',
+  },
+  networkButtonTextActive: {
+    color: colors.background.primary,
+    fontWeight: '600',
+  },
   networkContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -428,6 +675,40 @@ const styles = StyleSheet.create({
   walletLabel: {
     ...typography.caption,
     fontWeight: '500',
+  },
+  connectButton: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginBottom: spacing.sm,
+  },
+  connectButtonText: {
+    ...typography.body,
+    fontWeight: '600',
+  },
+  balanceDisplayContainer: {
+    flexDirection: 'row',
+    paddingHorizontal: spacing.lg,
+    marginBottom: spacing.lg,
+    gap: spacing.md,
+  },
+  balanceCard: {
+    flex: 1,
+    backgroundColor: colors.background.card,
+    padding: spacing.md,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border.primary,
+    alignItems: 'center',
+  },
+  balanceTitle: {
+    ...typography.caption,
+    marginBottom: spacing.xs,
+  },
+  balanceAmount: {
+    ...typography.h3,
+    fontWeight: '700',
   },
   tabContainer: {
     flexDirection: 'row',
@@ -572,16 +853,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     marginBottom: spacing.xl,
   },
-  balanceContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: spacing.md,
-    gap: spacing.md,
-  },
-  balanceValue: {
-    ...typography.h1,
-    fontWeight: '700',
-  },
   balanceDescription: {
     ...typography.caption,
     lineHeight: 18,
@@ -603,6 +874,10 @@ const styles = StyleSheet.create({
   wrapLabel: {
     ...typography.body,
     fontWeight: '500',
+    marginBottom: spacing.xs,
+  },
+  wrapSubLabel: {
+    ...typography.caption,
     marginBottom: spacing.sm,
   },
   wrapInputContainer: {

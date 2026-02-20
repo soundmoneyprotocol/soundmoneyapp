@@ -75,7 +75,7 @@ class SupabaseUploadService implements UploadService {
   async publishTrack(fileId: string, metadata: TrackMetadata): Promise<string> {
     // TODO: Implement track publishing
     // - Create track record in PostgreSQL
-    // - Set up Superfluid streaming parameters
+    // - Set up SoundMoney Protocol streaming parameters
     // - Generate track URL and streaming endpoints
     console.log('Supabase Publish Track:', { fileId, metadata });
     return 'track-' + Date.now();
@@ -450,10 +450,10 @@ export const UploadMusicScreen: React.FC<UploadMusicScreenProps> = ({ navigation
           </View>
         </View>
 
-        {/* Superfluid Integration Info */}
+        {/* SoundMoney Protocol Integration Info */}
         <View style={styles.infoSection}>
           <View style={styles.infoCard}>
-            <Text style={styles.infoTitle}>💫 Powered by Superfluid</Text>
+            <Text style={styles.infoTitle}>💫 Powered by SoundMoney Protocol</Text>
             <Text style={styles.infoText}>
               Your track will use real-time streaming payments. Listeners pay per second of playback,
               creating continuous revenue streams directly to your wallet.

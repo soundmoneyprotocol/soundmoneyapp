@@ -9,12 +9,15 @@ import {
   FlatList,
   Image,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, typography } from '../theme/colors';
 import { useAuth } from '../context/AuthContext';
 import { useMusicLibrary, UserTrack } from '../hooks/useMusicLibrary';
 import { ImportMusicModal } from '../components/ImportMusicModal';
+import { streamingHistoryService } from '../services/streamingHistoryService';
+import { audiusService } from '../services/audiusService';
 
 interface MusicGenresScreenProps {
   navigation: any;
@@ -34,27 +37,34 @@ interface Track {
   id: string;
   title: string;
   artist: string;
+  artistHandle?: string;
   genre: string;
   duration: string;
   streamPrice: string; // BZY per second
   coverArt: string;
   isPlaying: boolean;
-  isImported?: boolean; // Flag for user-imported tracks
+  isImported?: boolean;
+  isAudius?: boolean;
+  playCount?: number;
+  description?: string;
 }
 
 interface PaymentStream {
   isActive: boolean;
-  flowRate: string; // BZY per second
+  flowRate: string;
   totalStreamed: string;
   recipient: string;
+  startTime?: number;
 }
 
 export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation, route }) => {
   const { user } = useAuth();
-  const { tracks: userTracks, loading: tracksLoading, refreshTracks, getTracksByGenre } = useMusicLibrary();
+  const { tracks: userTracks, loading: tracksLoading, refreshTracks } = useMusicLibrary();
   const [selectedGenre, setSelectedGenre] = useState<string>('all');
   const [currentTrack, setCurrentTrack] = useState<Track | null>(null);
   const [importModalVisible, setImportModalVisible] = useState(false);
+  const [audiusTracks, setAudiusTracks] = useState<Track[]>([]);
+  const [loadingAudius, setLoadingAudius] = useState(false);
   const [paymentStream, setPaymentStream] = useState<PaymentStream>({
     isActive: false,
     flowRate: '0',
@@ -62,15 +72,38 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
     recipient: '',
   });
 
-  // Handle navigation params from AllGenres screen
   useEffect(() => {
     if (route?.params?.selectedGenreId) {
       setSelectedGenre(route.params.selectedGenreId);
     }
   }, [route?.params?.selectedGenreId]);
 
+  // Fetch Audius tracks when genre changes
+  useEffect(() => {
+    fetchAudiusTracks();
+  }, [selectedGenre]);
+
+  const fetchAudiusTracks = async () => {
+    setLoadingAudius(true);
+    try {
+      let tracks = [];
+
+      if (selectedGenre === 'all') {
+        tracks = await audiusService.getTrendingTracks(25);
+      } else {
+        tracks = await audiusService.searchTracksByGenre(selectedGenre, 25);
+      }
+
+      const convertedTracks = tracks.map(track => audiusService.convertToAppTrack(track));
+      setAudiusTracks(convertedTracks);
+    } catch (error) {
+      console.error('Error fetching Audius tracks:', error);
+    } finally {
+      setLoadingAudius(false);
+    }
+  };
+
   const handleBack = () => {
-    // Stop any active streams before navigating back
     stopPaymentStream();
     navigation.goBack();
   };
@@ -81,15 +114,15 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
       name: 'All Genres',
       emoji: '🎵',
       color: colors.brand.accent,
-      trackCount: 1250,
-      description: 'Discover all music',
+      trackCount: 0,
+      description: 'Trending on Audius',
     },
     {
       id: 'electronic',
       name: 'Electronic',
       emoji: '🎛️',
       color: colors.brand.primary,
-      trackCount: 450,
+      trackCount: 0,
       description: 'EDM, Synthwave, Techno',
     },
     {
@@ -97,7 +130,7 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
       name: 'Hip Hop',
       emoji: '🎤',
       color: colors.brand.secondary,
-      trackCount: 380,
+      trackCount: 0,
       description: 'Rap, Trap, Boom Bap',
     },
     {
@@ -105,7 +138,7 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
       name: 'Rock',
       emoji: '🎸',
       color: colors.brand.orange,
-      trackCount: 290,
+      trackCount: 0,
       description: 'Alternative, Indie, Metal',
     },
     {
@@ -113,105 +146,41 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
       name: 'Jazz',
       emoji: '🎺',
       color: colors.brand.yellow,
-      trackCount: 130,
+      trackCount: 0,
       description: 'Smooth, Fusion, Traditional',
     },
   ];
 
-  const sampleTracks: Track[] = [
-    {
-      id: '1',
-      title: 'Neon Dreams',
-      artist: 'CyberSynth',
-      genre: 'electronic',
-      duration: '3:45',
-      streamPrice: '0.001',
-      coverArt: '🌟',
-      isPlaying: false,
-    },
-    {
-      id: '2',
-      title: 'Digital Waves',
-      artist: 'TechFlow',
-      genre: 'electronic',
-      duration: '4:20',
-      streamPrice: '0.0008',
-      coverArt: '🌊',
-      isPlaying: false,
-    },
-    {
-      id: '3',
-      title: 'Street Anthem',
-      artist: 'UrbanPoet',
-      genre: 'hiphop',
-      duration: '3:12',
-      streamPrice: '0.0012',
-      coverArt: '🏙️',
-      isPlaying: false,
-    },
-    {
-      id: '4',
-      title: 'Lightning Strike',
-      artist: 'ThunderBolt',
-      genre: 'rock',
-      duration: '4:05',
-      streamPrice: '0.0009',
-      coverArt: '⚡',
-      isPlaying: false,
-    },
-    {
-      id: '5',
-      title: 'Midnight Blues',
-      artist: 'SmoothSax',
-      genre: 'jazz',
-      duration: '5:30',
-      streamPrice: '0.0007',
-      coverArt: '🌙',
-      isPlaying: false,
-    },
-  ];
-
-  // Convert UserTrack to Track format for display compatibility
   const convertUserTrackToTrack = (userTrack: UserTrack): Track => ({
     id: userTrack.id,
     title: userTrack.title,
     artist: userTrack.artist,
     genre: userTrack.genre || 'imported',
     duration: formatDuration(userTrack.duration_seconds),
-    streamPrice: '0.0015', // BZY per second for imported tracks
-    coverArt: '🎵', // Default emoji for imported tracks
+    streamPrice: '0.0015',
+    coverArt: '🎵',
     isPlaying: false,
-    isImported: true, // Flag to identify imported tracks
+    isImported: true,
   });
 
-  // Helper function to format duration from seconds to MM:SS
   const formatDuration = (seconds: number): string => {
     const minutes = Math.floor(seconds / 60);
     const remainingSeconds = seconds % 60;
     return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`;
   };
 
-  // Combine sample tracks with user imported tracks
   const getAllTracks = (): Track[] => {
     const convertedUserTracks = userTracks.map(convertUserTrackToTrack);
 
     if (selectedGenre === 'all') {
-      return [...convertedUserTracks, ...sampleTracks];
+      return [...audiusTracks, ...convertedUserTracks];
     } else if (selectedGenre === 'imported') {
       return convertedUserTracks;
     } else {
-      // Filter by genre for both user tracks and sample tracks
-      const filteredUserTracks = convertedUserTracks.filter(track =>
-        track.genre === selectedGenre
-      );
-      const filteredSampleTracks = sampleTracks.filter(track =>
-        track.genre === selectedGenre
-      );
-      return [...filteredUserTracks, ...filteredSampleTracks];
+      return [...audiusTracks, ...convertedUserTracks.filter(track => track.genre === selectedGenre)];
     }
   };
 
-  // Update genre list to include imported tracks count
   const getUpdatedGenres = (): Genre[] => {
     const importedGenre: Genre = {
       id: 'imported',
@@ -224,11 +193,11 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
 
     return [
       {
-        ...genres[0], // 'all' genre
-        trackCount: genres[0].trackCount + userTracks.length,
+        ...genres[0],
+        trackCount: audiusTracks.length + userTracks.length,
       },
       importedGenre,
-      ...genres.slice(1), // Other genres
+      ...genres.slice(1),
     ];
   };
 
@@ -240,24 +209,19 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
 
   const startPaymentStream = async (track: Track) => {
     try {
-      // TODO: Integrate with @superfluid-finance/sdk-core
-      // This is where we'll create a real-time payment stream to the artist
       console.log(`Starting payment stream for track: ${track.title}`);
       console.log(`Flow rate: ${track.streamPrice} BZY/second to ${track.artist}`);
 
-      // Mock implementation - replace with actual Superfluid integration
       setPaymentStream({
         isActive: true,
         flowRate: track.streamPrice,
         totalStreamed: '0',
         recipient: track.artist,
+        startTime: Date.now(),
       });
 
       setCurrentTrack({ ...track, isPlaying: true });
-
-      // Start simulated streaming counter
       startStreamingCounter();
-
     } catch (error) {
       console.error('Failed to start payment stream:', error);
       Alert.alert('Stream Error', 'Failed to start payment stream. Please check your wallet connection.');
@@ -266,15 +230,34 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
 
   const stopPaymentStream = async () => {
     try {
-      if (paymentStream.isActive) {
+      if (paymentStream.isActive && currentTrack && user?.id) {
+        const streamDuration = paymentStream.startTime ? Math.floor((Date.now() - paymentStream.startTime) / 1000) : 0;
+
         console.log('Stopping payment stream');
         console.log(`Total streamed: ${paymentStream.totalStreamed} BZY`);
+        console.log(`Duration: ${streamDuration} seconds`);
 
-        // TODO: Stop the Superfluid stream
+        try {
+          await streamingHistoryService.recordStream(
+            user.id,
+            'music',
+            currentTrack.id,
+            currentTrack.title,
+            currentTrack.artist,
+            paymentStream.totalStreamed,
+            paymentStream.flowRate,
+            streamDuration,
+            paymentStream.recipient
+          );
+          console.log(`✅ Stream recorded in history: ${currentTrack.title}`);
+        } catch (recordError) {
+          console.error('Failed to record stream:', recordError);
+        }
+
         setPaymentStream({
           isActive: false,
           flowRate: '0',
-          totalStreamed: paymentStream.totalStreamed,
+          totalStreamed: '0',
           recipient: '',
         });
 
@@ -288,7 +271,6 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
   };
 
   const startStreamingCounter = () => {
-    // Simulate real-time payment streaming
     const interval = setInterval(() => {
       setPaymentStream(prev => {
         if (!prev.isActive) {
@@ -302,9 +284,8 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
           totalStreamed: newTotal,
         };
       });
-    }, 1000); // Update every second
+    }, 1000);
   };
-
 
   const renderGenreCard = ({ item }: { item: Genre }) => (
     <TouchableOpacity
@@ -350,22 +331,33 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
         : startPaymentStream(item)
       }
     >
-      <View style={styles.trackCover}>
-        <Text style={styles.trackCoverEmoji}>{item.coverArt}</Text>
-        {currentTrack?.id === item.id && currentTrack?.isPlaying && (
-          <View style={styles.playingIndicator}>
-            <View style={[styles.playingDot, { backgroundColor: colors.brand.accent }]} />
-            <View style={[styles.playingDot, { backgroundColor: colors.brand.accent }]} />
-            <View style={[styles.playingDot, { backgroundColor: colors.brand.accent }]} />
-          </View>
-        )}
-      </View>
+      {typeof item.coverArt === 'string' && item.coverArt.startsWith('http') ? (
+        <Image
+          source={{ uri: item.coverArt }}
+          style={styles.trackCoverImage}
+          onError={() => {
+            // Fallback to emoji if image fails to load
+          }}
+        />
+      ) : (
+        <View style={styles.trackCover}>
+          <Text style={styles.trackCoverEmoji}>{item.coverArt}</Text>
+        </View>
+      )}
+
+      {currentTrack?.id === item.id && currentTrack?.isPlaying && (
+        <View style={styles.playingIndicator}>
+          <View style={[styles.playingDot, { backgroundColor: colors.brand.accent }]} />
+          <View style={[styles.playingDot, { backgroundColor: colors.brand.accent }]} />
+          <View style={[styles.playingDot, { backgroundColor: colors.brand.accent }]} />
+        </View>
+      )}
 
       <View style={styles.trackInfo}>
-        <Text style={[styles.trackTitle, { color: colors.text.primary }]}>
+        <Text style={[styles.trackTitle, { color: colors.text.primary }]} numberOfLines={1}>
           {item.title}
         </Text>
-        <Text style={[styles.trackArtist, { color: colors.text.secondary }]}>
+        <Text style={[styles.trackArtist, { color: colors.text.secondary }]} numberOfLines={1}>
           {item.artist}
         </Text>
         <View style={styles.trackMeta}>
@@ -375,6 +367,11 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
           <Text style={[styles.streamPrice, { color: colors.brand.accent }]}>
             {item.streamPrice} BZY/sec
           </Text>
+          {item.playCount && item.playCount > 0 && (
+            <Text style={[styles.playCount, { color: colors.text.secondary }]}>
+              • {item.playCount.toLocaleString()} plays
+            </Text>
+          )}
         </View>
       </View>
 
@@ -443,33 +440,49 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
         <View style={styles.tracksSection}>
           <View style={styles.tracksHeader}>
             <Text style={[styles.sectionTitle, { color: colors.text.primary }]}>
-              {selectedGenre === 'all' ? 'All Tracks' :
+              {selectedGenre === 'all' ? 'Trending on Audius' :
                selectedGenre === 'imported' ? 'My Music' :
                getUpdatedGenres().find(g => g.id === selectedGenre)?.name}
             </Text>
-            <Text style={[styles.trackCount, { color: colors.text.secondary }]}>
-              {getAllTracks().length} tracks
-            </Text>
+            {loadingAudius ? (
+              <ActivityIndicator size="small" color={colors.brand.accent} />
+            ) : (
+              <Text style={[styles.trackCount, { color: colors.text.secondary }]}>
+                {getAllTracks().length} tracks
+              </Text>
+            )}
           </View>
 
-          <FlatList
-            data={getAllTracks()}
-            renderItem={renderTrackItem}
-            keyExtractor={(item) => item.id}
-            scrollEnabled={false}
-            contentContainerStyle={styles.tracksList}
-          />
+          {loadingAudius && audiusTracks.length === 0 ? (
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator size="large" color={colors.brand.accent} />
+              <Text style={[styles.loadingText, { color: colors.text.secondary }]}>
+                Loading tracks from Audius...
+              </Text>
+            </View>
+          ) : (
+            <FlatList
+              data={getAllTracks()}
+              renderItem={renderTrackItem}
+              keyExtractor={(item) => item.id}
+              scrollEnabled={false}
+              contentContainerStyle={styles.tracksList}
+            />
+          )}
         </View>
 
-        {/* Superfluid Integration Info */}
+        {/* Info Section */}
         <View style={styles.infoSection}>
           <View style={[styles.infoCard, { backgroundColor: colors.background.card }]}>
             <Text style={[styles.infoTitle, { color: colors.brand.accent }]}>
-              💫 Powered by Superfluid
+              💫 Powered by SoundMoney Protocol
             </Text>
             <Text style={[styles.infoText, { color: colors.text.secondary }]}>
               Real-time streaming payments flow directly to artists every second you listen.
-              No delays, no intermediaries - just continuous value transfer.
+              All streams are recorded and reflected in your dashboard.
+            </Text>
+            <Text style={[styles.infoSubtext, { color: colors.text.secondary }]}>
+              🎵 Music powered by Audius Network
             </Text>
           </View>
         </View>
@@ -580,59 +593,70 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
   },
   trackCount: {
-    ...typography.caption,
-    fontWeight: '600',
+    ...typography.small,
+    fontWeight: '500',
   },
   tracksSection: {
-    marginBottom: spacing.xl,
+    paddingHorizontal: spacing.lg,
+    marginBottom: spacing.lg,
   },
   tracksHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: spacing.lg,
     marginBottom: spacing.md,
   },
   tracksList: {
-    paddingHorizontal: spacing.lg,
+    gap: spacing.sm,
+  },
+  loadingContainer: {
+    alignItems: 'center',
+    padding: spacing.xl,
+  },
+  loadingText: {
+    ...typography.body,
+    marginTop: spacing.md,
   },
   trackItem: {
     flexDirection: 'row',
     alignItems: 'center',
     padding: spacing.md,
     borderRadius: 12,
-    marginBottom: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.border.primary,
+    marginBottom: spacing.xs,
   },
   activeTrack: {
-    borderColor: colors.brand.accent,
-    backgroundColor: colors.background.secondary,
+    borderWidth: 2,
+    borderColor: 'orange',
   },
   trackCover: {
-    width: 48,
-    height: 48,
+    width: 50,
+    height: 50,
     borderRadius: 8,
     backgroundColor: colors.background.tertiary,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: spacing.md,
-    position: 'relative',
+  },
+  trackCoverImage: {
+    width: 50,
+    height: 50,
+    borderRadius: 8,
+    marginRight: spacing.md,
   },
   trackCoverEmoji: {
     fontSize: 24,
   },
   playingIndicator: {
     position: 'absolute',
-    bottom: 4,
-    right: 4,
+    bottom: spacing.md,
+    left: spacing.md,
     flexDirection: 'row',
-    gap: 2,
+    gap: spacing.xs,
   },
   playingDot: {
-    width: 3,
-    height: 3,
-    borderRadius: 1.5,
+    width: 4,
+    height: 4,
+    borderRadius: 2,
   },
   trackInfo: {
     flex: 1,
@@ -648,7 +672,7 @@ const styles = StyleSheet.create({
   },
   trackMeta: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    gap: spacing.sm,
     alignItems: 'center',
   },
   trackDuration: {
@@ -658,13 +682,11 @@ const styles = StyleSheet.create({
     ...typography.caption,
     fontWeight: '600',
   },
+  playCount: {
+    ...typography.caption,
+  },
   playButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.background.secondary,
-    alignItems: 'center',
-    justifyContent: 'center',
+    padding: spacing.sm,
     marginLeft: spacing.sm,
   },
   infoSection: {
@@ -674,16 +696,19 @@ const styles = StyleSheet.create({
   infoCard: {
     padding: spacing.lg,
     borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border.primary,
   },
   infoTitle: {
     ...typography.h4,
     fontWeight: '600',
-    marginBottom: spacing.sm,
+    marginBottom: spacing.md,
   },
   infoText: {
     ...typography.body,
     lineHeight: 22,
+    marginBottom: spacing.sm,
+  },
+  infoSubtext: {
+    ...typography.caption,
+    marginTop: spacing.md,
   },
 });

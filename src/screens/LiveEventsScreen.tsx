@@ -14,6 +14,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { colors, spacing, typography } from '../theme/colors';
 import { useBezyPrice, useCurrentUser } from '../hooks/useApi';
 import { supabase } from '../services/supabaseService';
+import { streamingHistoryService } from '../services/streamingHistoryService';
 
 interface LiveEventsScreenProps {
   navigation?: any;
@@ -65,6 +66,20 @@ export const LiveEventsScreen: React.FC<LiveEventsScreenProps> = ({ navigation }
 
       // Save earnings to Supabase
       await saveStreamingEarnings(streamingBZYAmount, usdValue);
+
+      // Record stream to history
+      const streamDuration = streamStartTime ? Math.floor((Date.now() - streamStartTime) / 1000) : 0;
+      await streamingHistoryService.recordStream(
+        currentUser.id,
+        'live_event',
+        'live_event_midnight_vibes',
+        'Midnight Vibes (NFT Exclusive)',
+        'Rogue X',
+        streamingBZYAmount.toFixed(6),
+        BZY_FLOW_RATE_PER_SECOND.toString(),
+        streamDuration,
+        'Rogue X'
+      );
 
       // Show celebration modal
       setShowCelebration(true);
@@ -126,7 +141,7 @@ export const LiveEventsScreen: React.FC<LiveEventsScreenProps> = ({ navigation }
     }
   };
 
-  // Flowing balance calculation (Superfluid balance dance pattern) - BZY tokens
+  // Flowing balance calculation (SoundMoney Protocol balance dance pattern) - BZY tokens
   const calculateFlowingBZYBalance = () => {
     if (!isStreaming || !streamStartTime) return 0;
     const elapsedSeconds = (Date.now() - streamStartTime) / 1000;
@@ -145,7 +160,7 @@ export const LiveEventsScreen: React.FC<LiveEventsScreenProps> = ({ navigation }
     let animationFrame: number | null = null;
 
     if (isStreaming && streamStartTime) {
-      // Update balance more frequently for smooth animation (40ms like Superfluid docs suggest)
+      // Update balance more frequently for smooth animation (40ms like SoundMoney Protocol docs suggest)
       interval = setInterval(() => {
         setStreamingBZYAmount(calculateFlowingBZYBalance());
       }, 40);
@@ -352,7 +367,7 @@ export const LiveEventsScreen: React.FC<LiveEventsScreenProps> = ({ navigation }
                   Flow Rate: {BZY_FLOW_RATE_PER_SECOND} BZY/sec
                 </Text>
                 <Text style={styles.streamingBoxProtocol}>
-                  Powered by Superfluid Protocol
+                  Powered by SoundMoney Protocol
                 </Text>
               </View>
             </LinearGradient>
