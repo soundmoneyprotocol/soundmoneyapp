@@ -12,6 +12,7 @@ console.log('🔍 Environment Debug:');
 console.log('SUPABASE_URL:', process.env.SUPABASE_URL ? '✅ Set' : '❌ Missing');
 console.log('SUPABASE_SERVICE_KEY:', process.env.SUPABASE_SERVICE_KEY ? '✅ Set' : '❌ Missing');
 console.log('STRIPE_SECRET_KEY:', process.env.STRIPE_SECRET_KEY ? '✅ Set' : '❌ Missing');
+console.log('PRIVY_CONFIG:', process.env.APP_ID ? '✅ Set' : '❌ Missing');
 
 import express from 'express';
 import cors from 'cors';
@@ -31,6 +32,7 @@ import burnAirdropRoutes from './routes/burnAirdrop';
 import subscriptionRoutes from './routes/subscriptions';
 import privacyRoutes from './routes/privacy';
 import marketDataRoutes from './routes/marketData';
+import privyRoutes from './routes/privy';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -85,6 +87,9 @@ app.get('/api/burn-airdrop/public/network/info', asyncHandler(async (req, res) =
 
 // API routes
 app.use('/api/auth', authRoutes);
+// Privy routes - email/social auth don't require auth, other endpoints do
+app.use('/api/privy/auth', privyRoutes);
+app.use('/api/privy', authMiddleware, privyRoutes);
 app.use('/api/payments', authMiddleware, paymentRoutes);
 app.use('/api/users', authMiddleware, userRoutes);
 app.use('/api/bezy', authMiddleware, bezyRoutes);
@@ -117,51 +122,10 @@ app.listen(PORT, () => {
 📊 Health:     http://localhost:${PORT}/health
 🔗 API:        http://localhost:${PORT}/api
 🪝 Webhooks:   http://localhost:${PORT}/webhooks
+🔐 Privy:      http://localhost:${PORT}/api/privy
 🏗️  Environment: ${process.env.NODE_ENV}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   `);
-
-  // Validate environment variables
-  const requiredEnvVars = [
-    'SUPABASE_URL',
-    'SUPABASE_SERVICE_KEY',
-    'STRIPE_SECRET_KEY'
-  ];
-
-  const blockchainEnvVars = [
-    'SAGA_RPC_URL',
-    'BEZY_SAGA_CONTRACT',
-    'BEZY_BURN_PRIVATE_KEY',
-    'SOLANA_RPC_URL',
-    'BEZY_AIRDROP_PRIVATE_KEY'
-  ];
-
-  const missingEnvVars = requiredEnvVars.filter(envVar => !process.env[envVar]);
-  const missingBlockchainVars = blockchainEnvVars.filter(envVar => !process.env[envVar]);
-
-  if (missingEnvVars.length > 0) {
-    console.warn(`⚠️  Missing required environment variables: ${missingEnvVars.join(', ')}`);
-  } else {
-    console.log('✅ All required environment variables are set');
-  }
-
-  if (missingBlockchainVars.length > 0) {
-    console.warn(`⚠️  Missing blockchain environment variables: ${missingBlockchainVars.join(', ')}`);
-    console.warn('🔥 Burn/airdrop functionality will run in simulation mode');
-  } else {
-    console.log('🔗 Blockchain configuration complete - SAGA and Solana services ready');
-  }
-});
-
-// Graceful shutdown
-process.on('SIGINT', () => {
-  console.log('\n🛑 Shutting down server...');
-  process.exit(0);
-});
-
-process.on('SIGTERM', () => {
-  console.log('\n🛑 Server terminated');
-  process.exit(0);
 });
 
 export default app;

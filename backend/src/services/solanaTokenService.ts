@@ -2,6 +2,34 @@
  * Solana Service for BEZY Token Airdrops
  * Handles SPL token operations and airdrops on Solana blockchain
  */
+const NETWORK_ENV = process.env.EXPO_PUBLIC_SOLANA_NETWORK || 'devnet';
+const RPC_ENDPOINTS: Record<SolanaNetwork, string> = {
+    'mainnet-beta': 'https://api.mainnet-beta.solana.com',
+    'testnet': 'https://api.testnet.solana.com',
+    'devnet': 'https://api.devnet.solana.com',
+    // Add local option (will use devnet as fallback in production)
+  };
+// Update TOKENS with your local mint:
+  export const TOKENS = {
+    SOL: {
+      symbol: 'SOL',
+      name: 'Solana',
+      decimals: 9,
+      mint: null,
+    },
+    BZY: {
+      symbol: 'BZY',
+      name: 'Bezy',
+      decimals: 6,
+      mint: 'YOUR_MINT_ADDRESS_HERE', // From your local token creation
+    },
+    USDC: {
+      symbol: 'USDC',
+      name: 'USD Coin',
+      decimals: 6,
+      mint: 'EPjFWaLb3odcccccccccccccccccccccccccccccccc',
+    },
+  };
 
 import {
   Connection,

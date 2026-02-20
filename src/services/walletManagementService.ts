@@ -1,17 +1,14 @@
 /**
  * Wallet Management Service
- * Integrates Magic Link embedded wallets with Kepler (Cosmos/Saga) and Phantom (Solana) support
+ * Integrates Privy embedded wallets (Ethereum & Solana auto-creation) with Kepler and Phantom support
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Magic } from '@magic-sdk/react-native-bare';
-import { OAuthExtension } from '@magic-ext/react-native-bare-oauth';
-
-// Magic Link API key from environment
-const MAGIC_API_KEY = process.env.EXPO_PUBLIC_MAGIC_API_KEY || 'pk_live_test_key';
+import { privyService, PrivyEmbeddedWallet } from './privyService';
+import { phantomWalletService } from './phantomWalletService';
 
 export enum WalletType {
-  MAGIC_EMBEDDED = 'magic_embedded',
+  PRIVY_EMBEDDED = 'privy_embedded',
   KEPLER = 'kepler', // Cosmos/Saga
   PHANTOM = 'phantom' // Solana
 }
@@ -43,13 +40,12 @@ export interface WalletBalance {
 }
 
 export interface AuthenticationResult {
-  didToken: string;
-  userMetadata: any;
+  didToken?: string;
+  userMetadata?: any;
   wallet?: ConnectedWallet;
 }
 
 class WalletManagementService {
-  private magic: Magic | null = null;
   private wallets: Map<string, ConnectedWallet> = new Map();
   private readonly STORAGE_KEY = 'connected_wallets';
 
@@ -60,96 +56,117 @@ class WalletManagementService {
 
   private async initialize(): Promise<void> {
     try {
-      // TODO: Fix Magic Link SDK NativeEventEmitter issue
-      // Temporarily disable Magic Link initialization to prevent crashes
-      console.log('🔧 Magic Link initialization disabled - preventing NativeEventEmitter errors');
-      this.magic = null;
-
       // Load previously connected wallets
       await this.loadWallets();
     } catch (error) {
       console.error('Failed to initialize wallet service:', error);
-      this.magic = null;
     }
   }
 
-  // Magic Link Authentication Methods
+  // ===== PRIVY Authentication Methods =====
+
+  /**
+   * Authenticate with Privy using email
+   * Automatically creates embedded wallets for Ethereum and Solana
+   */
   async authenticateWithEmail(email: string): Promise<AuthenticationResult | null> {
     try {
-      if (!this.magic) {
-        console.log('🔧 Magic Link not available - simulating email authentication');
-        return {
-          didToken: `mock_token_${Date.now()}`,
-          userMetadata: { email, publicAddress: `0x${Math.random().toString(16).substr(2, 40)}` },
-          wallet: await this.createMockEmbeddedWallet(email)
-        };
+      console.log('🔐 Starting Privy email authentication...');
+      const result = await privyService.authenticateWithEmail(email);
+
+      if (!result) {
+        return null;
       }
 
-      const didToken = await this.magic.auth.loginWithMagicLink({ email });
-      const userMetadata = await this.magic.user.getMetadata();
+      // Get Privy embedded wallets (auto-created)
+      const privyWallets = await privyService.getEmbeddedWallets();
 
-      // Create embedded wallet for the user
-      const wallet = await this.createEmbeddedWallet(userMetadata);
+      // Convert Privy wallets to our ConnectedWallet format
+      const wallets: ConnectedWallet[] = [];
+      for (const privyWallet of privyWallets) {
+        const chain = privyWallet.chain_type === 'ethereum'
+          ? SupportedChain.ETHEREUM
+          : SupportedChain.SOLANA;
 
-      console.log('📧 Email authentication successful');
-      return { didToken, userMetadata, wallet };
+        const wallet: ConnectedWallet = {
+          id: `privy_${privyWallet.address.slice(0, 8)}`,
+          type: WalletType.PRIVY_EMBEDDED,
+          address: privyWallet.address,
+          chain,
+          nickname: `Privy ${chain.charAt(0).toUpperCase() + chain.slice(1)}`,
+          connected_at: new Date().toISOString(),
+          last_used: new Date().toISOString(),
+          is_primary: chain === SupportedChain.ETHEREUM, // Set Ethereum as primary
+        };
+
+        wallets.push(wallet);
+        await this.addWallet(wallet);
+      }
+
+      console.log(`📧 Email authentication successful with ${wallets.length} embedded wallets`);
+      return {
+        didToken: result.auth_token,
+        userMetadata: result.user,
+        wallet: wallets[0],
+      };
     } catch (error) {
       console.error('Email authentication failed:', error);
       return null;
     }
   }
 
-  async authenticateWithSocial(provider: 'google' | 'facebook' | 'twitter' | 'apple'): Promise<AuthenticationResult | null> {
+  /**
+   * Authenticate with Privy using social provider (Google or Apple)
+   * Automatically creates embedded wallets for Ethereum and Solana
+   */
+  async authenticateWithSocial(provider: 'google' | 'apple'): Promise<AuthenticationResult | null> {
     try {
-      if (!this.magic) {
-        throw new Error('Magic Link not initialized');
+      console.log(`🔐 Starting Privy ${provider} authentication...`);
+      const result = await privyService.authenticateWithSocial(provider);
+
+      if (!result) {
+        return null;
       }
 
-      const result = await this.magic.oauth.loginWithRedirect({
-        provider,
-        redirectURI: 'soundmoney://oauth-callback'
-      });
+      // Get Privy embedded wallets (auto-created)
+      const privyWallets = await privyService.getEmbeddedWallets();
 
-      const userMetadata = await this.magic.user.getMetadata();
-      const wallet = await this.createEmbeddedWallet(userMetadata);
+      // Convert Privy wallets to our ConnectedWallet format
+      const wallets: ConnectedWallet[] = [];
+      for (const privyWallet of privyWallets) {
+        const chain = privyWallet.chain_type === 'ethereum'
+          ? SupportedChain.ETHEREUM
+          : SupportedChain.SOLANA;
 
-      console.log(`🔗 ${provider} authentication successful`);
-      return { didToken: result.magic.idToken, userMetadata, wallet };
+        const wallet: ConnectedWallet = {
+          id: `privy_${privyWallet.address.slice(0, 8)}`,
+          type: WalletType.PRIVY_EMBEDDED,
+          address: privyWallet.address,
+          chain,
+          nickname: `Privy ${chain.charAt(0).toUpperCase() + chain.slice(1)}`,
+          connected_at: new Date().toISOString(),
+          last_used: new Date().toISOString(),
+          is_primary: chain === SupportedChain.ETHEREUM,
+        };
+
+        wallets.push(wallet);
+        await this.addWallet(wallet);
+      }
+
+      console.log(`🔗 ${provider} authentication successful with ${wallets.length} embedded wallets`);
+      return {
+        didToken: result.auth_token,
+        userMetadata: result.user,
+        wallet: wallets[0],
+      };
     } catch (error) {
       console.error(`${provider} authentication failed:`, error);
       return null;
     }
   }
 
-  async createEmbeddedWallet(userMetadata: any): Promise<ConnectedWallet> {
-    try {
-      if (!this.magic) {
-        throw new Error('Magic Link not initialized');
-      }
+  // ===== External Wallet Connection Methods =====
 
-      const publicAddress = userMetadata.publicAddress;
-
-      const wallet: ConnectedWallet = {
-        id: `magic_${publicAddress}`,
-        type: WalletType.MAGIC_EMBEDDED,
-        address: publicAddress,
-        chain: SupportedChain.ETHEREUM, // Default to Ethereum, can switch chains
-        nickname: 'Magic Wallet',
-        connected_at: new Date().toISOString(),
-        last_used: new Date().toISOString(),
-        is_primary: true
-      };
-
-      await this.addWallet(wallet);
-      console.log('🎩 Magic embedded wallet created');
-      return wallet;
-    } catch (error) {
-      console.error('Failed to create embedded wallet:', error);
-      throw error;
-    }
-  }
-
-  // External Wallet Connection Methods
   async connectKeplerWallet(): Promise<ConnectedWallet | null> {
     try {
       // Check if Keplr wallet is available (mobile app integration)
@@ -220,18 +237,23 @@ class WalletManagementService {
         throw new Error('Phantom wallet not installed or available');
       }
 
-      // Mock implementation - in production this would integrate with actual Phantom
-      const mockAddress = `${Math.random().toString(36).substr(2, 8)}...${Math.random().toString(36).substr(2, 8)}`;
+      // Use a valid Solana address for testing
+      // In production, this would get the actual address from Phantom wallet connection
+      const phantomAddress = phantomWalletService.getTestWallet();
+      const walletId = `phantom_${phantomAddress.slice(0, 8)}`;
 
       const wallet: ConnectedWallet = {
-        id: `phantom_${mockAddress}`,
+        id: walletId,
         type: WalletType.PHANTOM,
-        address: mockAddress,
+        address: phantomAddress,
         chain: SupportedChain.SOLANA,
         nickname: 'Phantom Wallet',
         connected_at: new Date().toISOString(),
         last_used: new Date().toISOString()
       };
+
+      // Update phantom wallet service with connected wallet
+      phantomWalletService.setConnectedWallet(phantomAddress);
 
       await this.addWallet(wallet);
       console.log('👻 Phantom wallet connected for Solana');
@@ -242,7 +264,8 @@ class WalletManagementService {
     }
   }
 
-  // Wallet Management Methods
+  // ===== Wallet Management Methods =====
+
   async addWallet(wallet: ConnectedWallet): Promise<void> {
     this.wallets.set(wallet.id, wallet);
     await this.saveWallets();
@@ -313,36 +336,38 @@ class WalletManagementService {
     }
   }
 
-  // Chain Switching for Magic Wallet
+  // ===== Chain Switching for Privy Wallet =====
+
   async switchChain(walletId: string, chain: SupportedChain): Promise<boolean> {
     try {
       const wallet = this.wallets.get(walletId);
-      if (!wallet || wallet.type !== WalletType.MAGIC_EMBEDDED) {
-        throw new Error('Chain switching only supported for Magic embedded wallets');
+      if (!wallet || wallet.type !== WalletType.PRIVY_EMBEDDED) {
+        throw new Error('Chain switching only supported for Privy embedded wallets');
       }
 
-      if (!this.magic) {
-        throw new Error('Magic Link not initialized');
+      // Privy wallets are chain-specific, so we get the appropriate wallet
+      const privyWallets = await privyService.getEmbeddedWallets();
+      const targetChain = chain === SupportedChain.ETHEREUM ? 'ethereum' : 'solana';
+      const privyWallet = privyWallets.find(w => w.chain_type === targetChain);
+
+      if (privyWallet) {
+        wallet.chain = chain;
+        wallet.address = privyWallet.address;
+        wallet.last_used = new Date().toISOString();
+        await this.saveWallets();
+        console.log(`🔄 Switched to ${chain} chain`);
+        return true;
       }
 
-      // Magic Link supports chain switching
-      const chainConfig = this.getChainConfig(chain);
-
-      // Note: This would require Magic Link configuration for each chain
-      // For now, just update the wallet record
-      wallet.chain = chain;
-      wallet.last_used = new Date().toISOString();
-
-      await this.saveWallets();
-      console.log(`🔄 Switched to ${chain} chain`);
-      return true;
+      return false;
     } catch (error) {
       console.error('Failed to switch chain:', error);
       return false;
     }
   }
 
-  // Balance Methods
+  // ===== Balance Methods =====
+
   async getWalletBalance(walletId: string): Promise<WalletBalance | null> {
     try {
       const wallet = this.wallets.get(walletId);
@@ -367,7 +392,8 @@ class WalletManagementService {
     }
   }
 
-  // Utility Methods
+  // ===== Utility Methods =====
+
   private async isWalletAvailable(walletType: 'keplr' | 'phantom'): Promise<boolean> {
     try {
       // In a real implementation, this would check for the actual wallet apps
@@ -409,7 +435,8 @@ class WalletManagementService {
     return (Math.random() * 1000).toFixed(6);
   }
 
-  // Storage Methods
+  // ===== Storage Methods =====
+
   private async loadWallets(): Promise<void> {
     try {
       const storedWallets = await AsyncStorage.getItem(this.STORAGE_KEY);
@@ -434,24 +461,15 @@ class WalletManagementService {
     }
   }
 
-  // Authentication State
-  async isAuthenticated(): Promise<boolean> {
-    try {
-      if (!this.magic) {
-        return false;
-      }
-      return await this.magic.user.isLoggedIn();
-    } catch (error) {
-      console.error('Failed to check authentication state:', error);
-      return false;
-    }
+  // ===== Authentication State =====
+
+  isAuthenticated(): boolean {
+    return privyService.isAuthenticated();
   }
 
   async logout(): Promise<void> {
     try {
-      if (this.magic) {
-        await this.magic.user.logout();
-      }
+      await privyService.logout();
       this.wallets.clear();
       await AsyncStorage.removeItem(this.STORAGE_KEY);
       console.log('👋 User logged out and wallets cleared');
@@ -460,7 +478,8 @@ class WalletManagementService {
     }
   }
 
-  // Transaction Methods (Integration with existing services)
+  // ===== Transaction Methods =====
+
   async signTransaction(walletId: string, transaction: any): Promise<string | null> {
     try {
       const wallet = this.wallets.get(walletId);
@@ -468,15 +487,15 @@ class WalletManagementService {
         throw new Error('Wallet not found');
       }
 
-      if (wallet.type === WalletType.MAGIC_EMBEDDED && this.magic) {
-        // Use Magic Link to sign transaction
-        const signature = await this.magic.rpcProvider.request({
-          method: 'eth_signTransaction',
-          params: [transaction]
-        });
+      if (wallet.type === WalletType.PRIVY_EMBEDDED) {
+        // Use Privy to sign transaction
+        const chainType = wallet.chain === SupportedChain.ETHEREUM ? 'ethereum' : 'solana';
+        const signature = await privyService.signTransaction(chainType, transaction);
 
-        console.log('✍️ Transaction signed with Magic wallet');
-        return signature;
+        if (signature) {
+          console.log('✍️ Transaction signed with Privy wallet');
+          return signature;
+        }
       }
 
       // For external wallets (Kepler, Phantom), delegate to respective services
@@ -486,24 +505,6 @@ class WalletManagementService {
       console.error('Failed to sign transaction:', error);
       return null;
     }
-  }
-
-  private async createMockEmbeddedWallet(email: string): Promise<ConnectedWallet> {
-    const mockAddress = `0x${Math.random().toString(16).substr(2, 40)}`;
-
-    const wallet: ConnectedWallet = {
-      id: `magic_${mockAddress}`,
-      type: WalletType.MAGIC_EMBEDDED,
-      address: mockAddress,
-      chain: SupportedChain.ETHEREUM,
-      nickname: 'Magic Wallet (Test)',
-      connected_at: new Date().toISOString(),
-      last_used: new Date().toISOString(),
-      is_primary: true
-    };
-
-    await this.addWallet(wallet);
-    return wallet;
   }
 }
 

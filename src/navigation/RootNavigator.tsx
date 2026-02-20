@@ -1,6 +1,8 @@
 import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { ActivityIndicator, View, StyleSheet } from 'react-native';
+// Note: Phantom React Native SDK not available yet
+// Using service wrapper (phantomWalletService) instead
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import { AppNavigator } from './AppNavigator';
 import { OnboardingNavigator } from './OnboardingNavigator';

@@ -1,6 +1,6 @@
 /**
  * Wallet Connection Modal
- * Comprehensive interface for connecting Magic Link, Kepler (Cosmos/Saga), and Phantom (Solana) wallets
+ * Comprehensive interface for connecting Privy (Ethereum/Solana auto-create), Kepler (Cosmos/Saga), and Phantom (Solana) wallets
  */
 
 import React, { useState, useEffect } from 'react';
@@ -26,6 +26,8 @@ import {
   SupportedChain,
   WalletBalance,
 } from '../services/walletManagementService';
+import { SolanaTokensModal } from './SolanaTokensModal';
+import { solanaTokenService } from '../services/solanaTokenService';
 
 interface WalletConnectionModalProps {
   visible: boolean;
@@ -55,15 +57,18 @@ export const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
   const [email, setEmail] = useState('');
   const [selectedWallet, setSelectedWallet] = useState<string | null>(null);
   const [walletBalances, setWalletBalances] = useState<Map<string, WalletBalance>>(new Map());
+  const [solanaTokensModalVisible, setSolanaTokensModalVisible] = useState(false);
+  const [selectedSolanaWalletAddress, setSelectedSolanaWalletAddress] = useState<string | undefined>();
+  const [solanaTokenBalances, setSolanaTokenBalances] = useState<Map<string, any>>(new Map());
 
   const walletOptions: WalletOption[] = [
     {
-      id: 'magic',
-      name: 'Magic Wallet',
-      description: 'Passwordless wallet with email or social login',
-      icon: '🎩',
-      chains: [SupportedChain.ETHEREUM, SupportedChain.POLYGON, SupportedChain.SOLANA],
-      type: WalletType.MAGIC_EMBEDDED,
+      id: 'privy',
+      name: 'Privy Wallet',
+      description: 'Passwordless embedded wallet with automatic Ethereum & Solana creation',
+      icon: '🔐',
+      chains: [SupportedChain.ETHEREUM, SupportedChain.SOLANA],
+      type: WalletType.PRIVY_EMBEDDED,
       recommended: true,
     },
     {
@@ -98,13 +103,26 @@ export const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
 
       // Load balances for connected wallets
       const balances = new Map();
+      const solanaBalances = new Map();
+
       for (const wallet of wallets) {
         const balance = await walletManagementService.getWalletBalance(wallet.id);
         if (balance) {
           balances.set(wallet.id, balance);
         }
+
+        // Load detailed Solana token balances
+        if (wallet.chain === SupportedChain.SOLANA) {
+          try {
+            const tokenBalances = await solanaTokenService.getAllTokenBalances(wallet.address);
+            solanaBalances.set(wallet.id, tokenBalances);
+          } catch (error) {
+            console.warn('Failed to load Solana token balances:', error);
+          }
+        }
       }
       setWalletBalances(balances);
+      setSolanaTokenBalances(solanaBalances);
     } catch (error) {
       console.error('Failed to load wallets:', error);
     } finally {
@@ -112,7 +130,7 @@ export const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
     }
   };
 
-  const handleConnectMagicWallet = async (method: 'email' | 'google' | 'apple') => {
+  const handleConnectPrivyWallet = async (method: 'email' | 'google' | 'apple') => {
     try {
       setLoading(true);
       let result = null;
@@ -128,15 +146,19 @@ export const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
       }
 
       if (result && result.wallet) {
-        Alert.alert('Success', 'Magic wallet connected successfully!');
+        Alert.alert(
+          'Success',
+          `Privy wallet connected successfully! You now have embedded wallets for Ethereum and Solana.`
+        );
         await loadConnectedWallets();
         setActiveTab('wallets');
+        setEmail('');
       } else {
-        Alert.alert('Error', 'Failed to connect Magic wallet');
+        Alert.alert('Error', 'Failed to connect Privy wallet');
       }
     } catch (error) {
-      console.error('Magic wallet connection error:', error);
-      Alert.alert('Error', 'Failed to connect Magic wallet');
+      console.error('Privy wallet connection error:', error);
+      Alert.alert('Error', 'Failed to connect Privy wallet');
     } finally {
       setLoading(false);
     }
@@ -215,6 +237,18 @@ export const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
     }
   };
 
+  const handleOpenSolanaTokens = (wallet: ConnectedWallet) => {
+    if ([SupportedChain.SOLANA].includes(wallet.chain)) {
+      setSelectedSolanaWalletAddress(wallet.address);
+      setSolanaTokensModalVisible(true);
+    }
+  };
+
+  const handleCopyAddress = (address: string) => {
+    // Copy to clipboard
+    Alert.alert('Address Copied', address);
+  };
+
   const renderTabButton = (tab: TabType, icon: keyof typeof Ionicons.glyphMap, title: string) => (
     <TouchableOpacity
       key={tab}
@@ -270,7 +304,7 @@ export const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
             </View>
           </View>
 
-          {option.id === 'magic' && (
+          {option.id === 'privy' && (
             <View style={styles.connectOptions}>
               <View style={styles.emailOption}>
                 <TextInput
@@ -284,7 +318,7 @@ export const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
                 />
                 <TouchableOpacity
                   style={styles.connectButton}
-                  onPress={() => handleConnectMagicWallet('email')}
+                  onPress={() => handleConnectPrivyWallet('email')}
                   disabled={loading}
                 >
                   <Text style={styles.connectButtonText}>Connect with Email</Text>
@@ -294,7 +328,7 @@ export const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
               <View style={styles.socialOptions}>
                 <TouchableOpacity
                   style={styles.socialButton}
-                  onPress={() => handleConnectMagicWallet('google')}
+                  onPress={() => handleConnectPrivyWallet('google')}
                   disabled={loading}
                 >
                   <Ionicons name="logo-google" size={20} color={colors.text.primary} />
@@ -303,12 +337,19 @@ export const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
 
                 <TouchableOpacity
                   style={styles.socialButton}
-                  onPress={() => handleConnectMagicWallet('apple')}
+                  onPress={() => handleConnectPrivyWallet('apple')}
                   disabled={loading}
                 >
                   <Ionicons name="logo-apple" size={20} color={colors.text.primary} />
                   <Text style={styles.socialButtonText}>Apple</Text>
                 </TouchableOpacity>
+              </View>
+
+              <View style={styles.autoCreateInfo}>
+                <Ionicons name="information-circle-outline" size={16} color={colors.brand.accent} />
+                <Text style={styles.autoCreateText}>
+                  Wallets for both Ethereum and Solana will be automatically created and ready to use
+                </Text>
               </View>
             </View>
           )}
@@ -369,20 +410,24 @@ export const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
           keyExtractor={(item) => item.id}
           renderItem={({ item }) => {
             const balance = walletBalances.get(item.id);
+            const isSolanaWallet = [SupportedChain.SOLANA].includes(item.chain);
+            const tokenBalances = solanaTokenBalances.get(item.id) || [];
+
             return (
               <View style={styles.walletCard}>
+                {/* Header with Primary Badge */}
                 <View style={styles.walletCardHeader}>
                   <View style={styles.walletCardInfo}>
-                    <Text style={styles.walletCardName}>
-                      {item.nickname || item.type}
-                    </Text>
+                    <View style={styles.walletNameRow}>
+                      <Text style={styles.walletCardName}>
+                        {item.nickname || item.type}
+                      </Text>
+                      <View style={styles.statusIndicator}>
+                        <Ionicons name="checkmark-circle" size={16} color={colors.brand.success || '#4CAF50'} />
+                      </View>
+                    </View>
                     <Text style={styles.walletCardChain}>
                       {item.chain.toUpperCase()}
-                    </Text>
-                    <Text style={styles.walletCardAddress}>
-                      {item.address.length > 20
-                        ? `${item.address.slice(0, 8)}...${item.address.slice(-8)}`
-                        : item.address}
                     </Text>
                   </View>
 
@@ -393,6 +438,20 @@ export const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
                   )}
                 </View>
 
+                {/* Wallet Address */}
+                <TouchableOpacity
+                  style={styles.addressSection}
+                  onPress={() => handleCopyAddress(item.address)}
+                >
+                  <Ionicons name="copy-outline" size={14} color={colors.text.secondary} />
+                  <Text style={styles.walletCardAddress}>
+                    {item.address.length > 20
+                      ? `${item.address.slice(0, 8)}...${item.address.slice(-8)}`
+                      : item.address}
+                  </Text>
+                </TouchableOpacity>
+
+                {/* Balance Section */}
                 {balance && (
                   <View style={styles.balanceSection}>
                     <Text style={styles.balanceLabel}>Balance:</Text>
@@ -400,6 +459,20 @@ export const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
                   </View>
                 )}
 
+                {/* Solana Token Details */}
+                {isSolanaWallet && tokenBalances.length > 0 && (
+                  <View style={styles.tokenDetailsSection}>
+                    <Text style={styles.tokenDetailsTitle}>Tokens:</Text>
+                    {tokenBalances.map((token, index) => (
+                      <View key={index} style={styles.tokenDetail}>
+                        <Text style={styles.tokenSymbol}>{token.symbol}</Text>
+                        <Text style={styles.tokenAmount}>{parseFloat(token.amount).toFixed(token.symbol === 'SOL' ? 4 : 2)}</Text>
+                      </View>
+                    ))}
+                  </View>
+                )}
+
+                {/* Actions */}
                 <View style={styles.walletCardActions}>
                   {!item.is_primary && (
                     <TouchableOpacity
@@ -407,6 +480,16 @@ export const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
                       onPress={() => handleSetPrimaryWallet(item.id)}
                     >
                       <Text style={styles.setPrimaryText}>Set as Primary</Text>
+                    </TouchableOpacity>
+                  )}
+
+                  {isSolanaWallet && (
+                    <TouchableOpacity
+                      style={styles.solanaButton}
+                      onPress={() => handleOpenSolanaTokens(item)}
+                    >
+                      <Ionicons name="wallet" size={16} color={colors.background.primary} />
+                      <Text style={styles.solanaButtonText}>Tokens</Text>
                     </TouchableOpacity>
                   )}
 
@@ -484,37 +567,46 @@ export const WalletConnectionModal: React.FC<WalletConnectionModalProps> = ({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet">
-      <View style={styles.container}>
-        {/* Header */}
-        <View style={styles.header}>
-          <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-            <Ionicons name="close" size={24} color={colors.text.primary} />
-          </TouchableOpacity>
-          <Text style={styles.title}>Connected Wallets</Text>
-          <View style={styles.headerSpacer} />
-        </View>
+    <>
+      <Modal visible={visible} animationType="slide" presentationStyle="pageSheet">
+        <View style={styles.container}>
+          {/* Header */}
+          <View style={styles.header}>
+            <TouchableOpacity onPress={onClose} style={styles.closeButton}>
+              <Ionicons name="close" size={24} color={colors.text.primary} />
+            </TouchableOpacity>
+            <Text style={styles.title}>Connected Wallets</Text>
+            <View style={styles.headerSpacer} />
+          </View>
 
-        {/* Tab Bar */}
-        <View style={styles.tabBar}>
-          {renderTabButton('connect', 'add-outline', 'Connect')}
-          {renderTabButton('wallets', 'wallet-outline', 'Wallets')}
-          {renderTabButton('settings', 'settings-outline', 'Settings')}
-        </View>
+          {/* Tab Bar */}
+          <View style={styles.tabBar}>
+            {renderTabButton('connect', 'add-outline', 'Connect')}
+            {renderTabButton('wallets', 'wallet-outline', 'Wallets')}
+            {renderTabButton('settings', 'settings-outline', 'Settings')}
+          </View>
 
-        {/* Content */}
-        <View style={styles.content}>
-          {loading ? (
-            <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color={colors.brand.accent} />
-              <Text style={styles.loadingText}>Connecting...</Text>
-            </View>
-          ) : (
-            renderTabContent()
-          )}
+          {/* Content */}
+          <View style={styles.content}>
+            {loading ? (
+              <View style={styles.loadingContainer}>
+                <ActivityIndicator size="large" color={colors.brand.accent} />
+                <Text style={styles.loadingText}>Connecting...</Text>
+              </View>
+            ) : (
+              renderTabContent()
+            )}
+          </View>
         </View>
-      </View>
-    </Modal>
+      </Modal>
+
+      {/* Solana Tokens Modal */}
+      <SolanaTokensModal
+        visible={solanaTokensModalVisible}
+        onClose={() => setSolanaTokensModalVisible(false)}
+        walletAddress={selectedSolanaWalletAddress}
+      />
+    </>
   );
 };
 
@@ -721,6 +813,20 @@ const styles = StyleSheet.create({
     color: colors.text.primary,
     marginLeft: spacing.sm,
   },
+  autoCreateInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.background.tertiary,
+    padding: spacing.md,
+    borderRadius: 12,
+    marginTop: spacing.md,
+  },
+  autoCreateText: {
+    fontSize: 12,
+    color: colors.text.secondary,
+    marginLeft: spacing.sm,
+    flex: 1,
+  },
   walletsContainer: {
     flex: 1,
     padding: spacing.lg,
@@ -784,9 +890,21 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
   },
   walletCardAddress: {
-    fontSize: 14,
+    fontSize: 13,
     color: colors.text.secondary,
     fontFamily: 'monospace',
+  },
+  statusIndicator: {
+    marginLeft: spacing.sm,
+  },
+  addressSection: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.background.secondary,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: 8,
+    marginBottom: spacing.md,
   },
   primaryBadge: {
     backgroundColor: colors.brand.yellow,
@@ -814,21 +932,67 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.text.primary,
   },
+  tokenDetailsSection: {
+    backgroundColor: colors.background.secondary,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    borderRadius: 8,
+    marginBottom: spacing.md,
+  },
+  tokenDetailsTitle: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.text.secondary,
+    marginBottom: spacing.sm,
+  },
+  tokenDetail: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.xs,
+  },
+  tokenSymbol: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: colors.text.primary,
+  },
+  tokenAmount: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.brand.accent,
+  },
   walletCardActions: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: spacing.sm,
   },
   setPrimaryButton: {
     backgroundColor: colors.background.secondary,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: 8,
+    flex: 1,
   },
   setPrimaryText: {
     fontSize: 14,
     fontWeight: '500',
     color: colors.text.primary,
+    textAlign: 'center',
+  },
+  solanaButton: {
+    backgroundColor: colors.brand.accent,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  solanaButtonText: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: colors.background.primary,
   },
   removeButton: {
     padding: spacing.sm,

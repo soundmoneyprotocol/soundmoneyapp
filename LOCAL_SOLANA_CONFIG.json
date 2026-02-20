@@ -1,0 +1,11 @@
+{
+  "network": "localhost",
+  "rpc_endpoint": "http://localhost:8899",
+  "token_name": "BZY",
+  "token_display_name": "Bezy",
+  "total_supply": 27000000,
+  "decimals": 6,
+  "mint_address": "CrrPqpMEPyfgLEkJiuTzzz6eupXtf3asChUxZsbb6zapPASTE_YOUR_MINT_ADDRESS_HERE",
+  "deployer_wallet": "FMxPWXwfFjzimZKyo6i144D8FMoLPjoBX4VP2DzXTP2v",
+  "network_type": "local"
+}
