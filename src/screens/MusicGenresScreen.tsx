@@ -16,6 +16,7 @@ import { colors, spacing, typography } from '../theme/colors';
 import { useAuth } from '../context/AuthContext';
 import { useMusicLibrary, UserTrack } from '../hooks/useMusicLibrary';
 import { ImportMusicModal } from '../components/ImportMusicModal';
+import { TrackSearchModal } from '../components/TrackSearchModal';
 import { streamingHistoryService } from '../services/streamingHistoryService';
 import { audiusService } from '../services/audiusService';
 
@@ -47,6 +48,7 @@ interface Track {
   isAudius?: boolean;
   playCount?: number;
   description?: string;
+  isSpotify?: boolean;
 }
 
 interface PaymentStream {
@@ -63,6 +65,7 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
   const [selectedGenre, setSelectedGenre] = useState<string>('all');
   const [currentTrack, setCurrentTrack] = useState<Track | null>(null);
   const [importModalVisible, setImportModalVisible] = useState(false);
+  const [searchModalVisible, setSearchModalVisible] = useState(false);
   const [audiusTracks, setAudiusTracks] = useState<Track[]>([]);
   const [loadingAudius, setLoadingAudius] = useState(false);
   const [paymentStream, setPaymentStream] = useState<PaymentStream>({
@@ -205,6 +208,17 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
     setImportModalVisible(false);
     refreshTracks();
     Alert.alert('Success', 'Music files imported successfully!');
+  };
+
+  const handleTrackSelected = (track: any) => {
+    // Add the track from search to current tracks
+    if (track.isSpotify) {
+      console.log(`✅ Added Spotify track: ${track.title}`);
+    } else {
+      console.log(`✅ Added Audius track: ${track.title}`);
+    }
+    // Could store this track or immediately start streaming
+    startPaymentStream(track);
   };
 
   const startPaymentStream = async (track: Track) => {
@@ -395,12 +409,20 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
         <Text style={[styles.headerTitle, { color: colors.text.primary }]}>
           Music Genres
         </Text>
-        <TouchableOpacity
-          style={styles.importButton}
-          onPress={() => setImportModalVisible(true)}
-        >
-          <Ionicons name="add-circle" size={24} color={colors.brand.accent} />
-        </TouchableOpacity>
+        <View style={styles.headerButtons}>
+          <TouchableOpacity
+            style={styles.searchButton}
+            onPress={() => setSearchModalVisible(true)}
+          >
+            <Ionicons name="search" size={24} color={colors.brand.accent} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.importButton}
+            onPress={() => setImportModalVisible(true)}
+          >
+            <Ionicons name="add-circle" size={24} color={colors.brand.accent} />
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Payment Stream Status */}
@@ -482,7 +504,7 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
               All streams are recorded and reflected in your dashboard.
             </Text>
             <Text style={[styles.infoSubtext, { color: colors.text.secondary }]}>
-              🎵 Music powered by Audius Network
+              🎵 Music powered by Audius & Spotify Networks
             </Text>
           </View>
         </View>
@@ -493,6 +515,13 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
         visible={importModalVisible}
         onClose={() => setImportModalVisible(false)}
         onImportComplete={handleImportComplete}
+      />
+
+      {/* Track Search Modal (Audius + Spotify) */}
+      <TrackSearchModal
+        visible={searchModalVisible}
+        onClose={() => setSearchModalVisible(false)}
+        onTrackSelected={handleTrackSelected}
       />
     </SafeAreaView>
   );
@@ -517,6 +546,13 @@ const styles = StyleSheet.create({
   headerTitle: {
     ...typography.h2,
     fontWeight: '700',
+  },
+  headerButtons: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  searchButton: {
+    padding: spacing.sm,
   },
   importButton: {
     padding: spacing.sm,
