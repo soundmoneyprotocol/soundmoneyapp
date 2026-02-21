@@ -15,9 +15,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, typography } from '../theme/colors';
 import { useAuth } from '../context/AuthContext';
 import { useMusicLibrary, UserTrack } from '../hooks/useMusicLibrary';
+import { useAudioPlayback } from '../hooks/useAudioPlayback';
 import { ImportMusicModal } from '../components/ImportMusicModal';
 import { TrackSearchModal } from '../components/TrackSearchModal';
 import { streamingHistoryService } from '../services/streamingHistoryService';
+import { audioService } from '../services/audioService';
 import { audiusService } from '../services/audiusService';
 
 interface MusicGenresScreenProps {
@@ -41,6 +43,7 @@ interface Track {
   artistHandle?: string;
   genre: string;
   duration: string;
+  durationMs?: number;
   streamPrice: string; // BZY per second
   coverArt: string;
   isPlaying: boolean;
@@ -49,6 +52,7 @@ interface Track {
   playCount?: number;
   description?: string;
   isSpotify?: boolean;
+  audioUrl?: string;
 }
 
 interface PaymentStream {
@@ -62,6 +66,8 @@ interface PaymentStream {
 export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation, route }) => {
   const { user } = useAuth();
   const { tracks: userTracks, loading: tracksLoading, refreshTracks } = useMusicLibrary();
+  const { playTrack, stopPlayback, pausePlayback, resumePlayback, isPlaying, currentPosition, currentDuration, formatTime, getProgress } = useAudioPlayback();
+
   const [selectedGenre, setSelectedGenre] = useState<string>('all');
   const [currentTrack, setCurrentTrack] = useState<Track | null>(null);
   const [importModalVisible, setImportModalVisible] = useState(false);
@@ -85,6 +91,14 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
   useEffect(() => {
     fetchAudiusTracks();
   }, [selectedGenre]);
+
+  // Cleanup audio on unmount
+  useEffect(() => {
+    return () => {
+      stopPlayback();
+      audioService.cleanup();
+    };
+  }, []);
 
   const fetchAudiusTracks = async () => {
     setLoadingAudius(true);
@@ -160,6 +174,7 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
     artist: userTrack.artist,
     genre: userTrack.genre || 'imported',
     duration: formatDuration(userTrack.duration_seconds),
+    durationMs: userTrack.duration_seconds * 1000,
     streamPrice: '0.0015',
     coverArt: '🎵',
     isPlaying: false,
@@ -223,8 +238,8 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
 
   const startPaymentStream = async (track: Track) => {
     try {
-      console.log(`Starting payment stream for track: ${track.title}`);
-      console.log(`Flow rate: ${track.streamPrice} BZY/second to ${track.artist}`);
+      console.log(`🎵 Starting playback and payment stream for track: ${track.title}`);
+      console.log(`💰 Flow rate: ${track.streamPrice} BZY/second to ${track.artist}`);
 
       setPaymentStream({
         isActive: true,
@@ -235,6 +250,25 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
       });
 
       setCurrentTrack({ ...track, isPlaying: true });
+
+      // Start audio playback if URL is available
+      if (track.audioUrl) {
+        const success = await playTrack({
+          id: track.id,
+          title: track.title,
+          artist: track.artist,
+          url: track.audioUrl,
+          duration: track.durationMs,
+        });
+
+        if (!success) {
+          console.warn('⚠️ Audio playback failed, continuing with payment stream');
+          Alert.alert('Audio Unavailable', 'Track audio is not available, but streaming payment continues.');
+        }
+      } else {
+        console.warn('⚠️ No audio URL available for track');
+      }
+
       startStreamingCounter();
     } catch (error) {
       console.error('Failed to start payment stream:', error);
@@ -244,10 +278,13 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
 
   const stopPaymentStream = async () => {
     try {
+      // Stop audio playback
+      await stopPlayback();
+
       if (paymentStream.isActive && currentTrack && user?.id) {
         const streamDuration = paymentStream.startTime ? Math.floor((Date.now() - paymentStream.startTime) / 1000) : 0;
 
-        console.log('Stopping payment stream');
+        console.log('⏹️  Stopping payment stream');
         console.log(`Total streamed: ${paymentStream.totalStreamed} BZY`);
         console.log(`Duration: ${streamDuration} seconds`);
 
@@ -333,71 +370,96 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
     </TouchableOpacity>
   );
 
-  const renderTrackItem = ({ item }: { item: Track }) => (
-    <TouchableOpacity
-      style={[
-        styles.trackItem,
-        { backgroundColor: colors.background.card },
-        currentTrack?.id === item.id && styles.activeTrack
-      ]}
-      onPress={() => currentTrack?.id === item.id && currentTrack?.isPlaying
-        ? stopPaymentStream()
-        : startPaymentStream(item)
-      }
-    >
-      {typeof item.coverArt === 'string' && item.coverArt.startsWith('http') ? (
-        <Image
-          source={{ uri: item.coverArt }}
-          style={styles.trackCoverImage}
-          onError={() => {
-            // Fallback to emoji if image fails to load
-          }}
-        />
-      ) : (
-        <View style={styles.trackCover}>
-          <Text style={styles.trackCoverEmoji}>{item.coverArt}</Text>
-        </View>
-      )}
+  const renderTrackItem = ({ item }: { item: Track }) => {
+    const isCurrentTrack = currentTrack?.id === item.id;
+    const isPlaying_ = isCurrentTrack && paymentStream.isActive;
 
-      {currentTrack?.id === item.id && currentTrack?.isPlaying && (
-        <View style={styles.playingIndicator}>
-          <View style={[styles.playingDot, { backgroundColor: colors.brand.accent }]} />
-          <View style={[styles.playingDot, { backgroundColor: colors.brand.accent }]} />
-          <View style={[styles.playingDot, { backgroundColor: colors.brand.accent }]} />
-        </View>
-      )}
+    return (
+      <TouchableOpacity
+        style={[
+          styles.trackItem,
+          { backgroundColor: colors.background.card },
+          isCurrentTrack && styles.activeTrack
+        ]}
+        onPress={() => isPlaying_
+          ? stopPaymentStream()
+          : startPaymentStream(item)
+        }
+      >
+        {typeof item.coverArt === 'string' && item.coverArt.startsWith('http') ? (
+          <Image
+            source={{ uri: item.coverArt }}
+            style={styles.trackCoverImage}
+            onError={() => {
+              // Fallback to emoji if image fails to load
+            }}
+          />
+        ) : (
+          <View style={styles.trackCover}>
+            <Text style={styles.trackCoverEmoji}>{item.coverArt}</Text>
+          </View>
+        )}
 
-      <View style={styles.trackInfo}>
-        <Text style={[styles.trackTitle, { color: colors.text.primary }]} numberOfLines={1}>
-          {item.title}
-        </Text>
-        <Text style={[styles.trackArtist, { color: colors.text.secondary }]} numberOfLines={1}>
-          {item.artist}
-        </Text>
-        <View style={styles.trackMeta}>
-          <Text style={[styles.trackDuration, { color: colors.text.secondary }]}>
-            {item.duration}
+        {isPlaying_ && (
+          <View style={styles.playingIndicator}>
+            <View style={[styles.playingDot, { backgroundColor: colors.brand.accent }]} />
+            <View style={[styles.playingDot, { backgroundColor: colors.brand.accent }]} />
+            <View style={[styles.playingDot, { backgroundColor: colors.brand.accent }]} />
+          </View>
+        )}
+
+        <View style={styles.trackInfo}>
+          <Text style={[styles.trackTitle, { color: colors.text.primary }]} numberOfLines={1}>
+            {item.title}
           </Text>
-          <Text style={[styles.streamPrice, { color: colors.brand.accent }]}>
-            {item.streamPrice} BZY/sec
+          <Text style={[styles.trackArtist, { color: colors.text.secondary }]} numberOfLines={1}>
+            {item.artist}
           </Text>
-          {item.playCount && item.playCount > 0 && (
-            <Text style={[styles.playCount, { color: colors.text.secondary }]}>
-              • {item.playCount.toLocaleString()} plays
+          <View style={styles.trackMeta}>
+            <Text style={[styles.trackDuration, { color: colors.text.secondary }]}>
+              {item.duration}
             </Text>
+            <Text style={[styles.streamPrice, { color: colors.brand.accent }]}>
+              {item.streamPrice} BZY/sec
+            </Text>
+            {item.playCount && item.playCount > 0 && (
+              <Text style={[styles.playCount, { color: colors.text.secondary }]}>
+                • {item.playCount.toLocaleString()} plays
+              </Text>
+            )}
+          </View>
+
+          {/* Audio Progress Bar */}
+          {isCurrentTrack && currentDuration && currentDuration > 0 && (
+            <View style={styles.progressContainer}>
+              <View style={styles.progressBar}>
+                <View
+                  style={[
+                    styles.progressFill,
+                    {
+                      backgroundColor: colors.brand.accent,
+                      width: `${getProgress()}%`,
+                    },
+                  ]}
+                />
+              </View>
+              <Text style={[styles.progressTime, { color: colors.text.secondary }]}>
+                {formatTime(currentPosition)} / {formatTime(currentDuration)}
+              </Text>
+            </View>
           )}
         </View>
-      </View>
 
-      <TouchableOpacity style={styles.playButton}>
-        <Ionicons
-          name={currentTrack?.id === item.id && currentTrack?.isPlaying ? 'pause' : 'play'}
-          size={24}
-          color={colors.brand.accent}
-        />
+        <TouchableOpacity style={styles.playButton}>
+          <Ionicons
+            name={isPlaying_ ? 'pause' : 'play'}
+            size={24}
+            color={colors.brand.accent}
+          />
+        </TouchableOpacity>
       </TouchableOpacity>
-    </TouchableOpacity>
-  );
+    );
+  };
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background.primary }]}>
@@ -500,11 +562,10 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
               💫 Powered by SoundMoney Protocol
             </Text>
             <Text style={[styles.infoText, { color: colors.text.secondary }]}>
-              Real-time streaming payments flow directly to artists every second you listen.
-              All streams are recorded and reflected in your dashboard.
+              Stream real music with live payments flowing directly to artists. Every second of listening earns BZY tokens.
             </Text>
             <Text style={[styles.infoSubtext, { color: colors.text.secondary }]}>
-              🎵 Music powered by Audius & Spotify Networks
+              🎵 Music powered by Audius & Spotify Networks • 🔊 Audio playback powered by expo-av
             </Text>
           </View>
         </View>
@@ -720,6 +781,24 @@ const styles = StyleSheet.create({
   },
   playCount: {
     ...typography.caption,
+  },
+  progressContainer: {
+    marginTop: spacing.sm,
+    gap: spacing.xs,
+  },
+  progressBar: {
+    height: 4,
+    backgroundColor: colors.background.tertiary,
+    borderRadius: 2,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 2,
+  },
+  progressTime: {
+    ...typography.caption,
+    fontSize: 10,
   },
   playButton: {
     padding: spacing.sm,

@@ -13,12 +13,24 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors, spacing, typography } from '../theme/colors';
 import { useBezyPrice, useCurrentUser } from '../hooks/useApi';
+import { useAudioPlayback } from '../hooks/useAudioPlayback';
 import { supabase } from '../services/supabaseService';
+import { audioService } from '../services/audioService';
 import { streamingHistoryService } from '../services/streamingHistoryService';
 
 interface LiveEventsScreenProps {
   navigation?: any;
 }
+
+// Live event stream configuration
+const LIVE_EVENT = {
+  id: 'live_event_midnight_vibes',
+  title: 'Midnight Vibes (NFT Exclusive)',
+  artist: 'Rogue X',
+  streamUrl: 'https://sample-stream-url.com/midnight-vibes.m3u8', // Would be replaced with real stream
+  duration: 7200000, // 2 hours in milliseconds
+  emoji: '🎵',
+};
 
 export const LiveEventsScreen: React.FC<LiveEventsScreenProps> = ({ navigation }) => {
   const [activeTab, setActiveTab] = useState<'Recents' | 'Live' | 'Chat'>('Live');
@@ -33,6 +45,9 @@ export const LiveEventsScreen: React.FC<LiveEventsScreenProps> = ({ navigation }
   const pulseAnimation = useRef(new Animated.Value(1)).current;
   const celebrationScale = useRef(new Animated.Value(0)).current;
 
+  // Audio playback
+  const { playTrack, stopPlayback, pausePlayback, resumePlayback, isPlaying, currentPosition, currentDuration, formatTime, getProgress } = useAudioPlayback();
+
   // BZY streaming rate configuration
   const BZY_FLOW_RATE_PER_SECOND = 1.5; // 1.5 BZY tokens per second
 
@@ -46,8 +61,24 @@ export const LiveEventsScreen: React.FC<LiveEventsScreenProps> = ({ navigation }
 
   const handlePlayPress = async () => {
     if (!isStreaming) {
+      // Start streaming and audio playback
       setStreamStartTime(Date.now());
       setIsStreaming(true);
+
+      // Start audio playback
+      try {
+        await playTrack({
+          id: LIVE_EVENT.id,
+          title: LIVE_EVENT.title,
+          artist: LIVE_EVENT.artist,
+          url: LIVE_EVENT.streamUrl,
+          duration: LIVE_EVENT.duration,
+        });
+        console.log('🎵 Live event audio playback started');
+      } catch (error) {
+        console.error('Error starting audio playback:', error);
+        // Continue with payment stream even if audio fails
+      }
     } else {
       // Stop streaming and show celebration
       await handleStopStreaming();
@@ -55,6 +86,9 @@ export const LiveEventsScreen: React.FC<LiveEventsScreenProps> = ({ navigation }
   };
 
   const handleStopStreaming = async () => {
+    // Stop audio playback
+    await stopPlayback();
+
     if (streamingBZYAmount > 0 && currentUser) {
       const usdValue = calculateUSDValue(streamingBZYAmount);
 
@@ -72,13 +106,13 @@ export const LiveEventsScreen: React.FC<LiveEventsScreenProps> = ({ navigation }
       await streamingHistoryService.recordStream(
         currentUser.id,
         'live_event',
-        'live_event_midnight_vibes',
-        'Midnight Vibes (NFT Exclusive)',
-        'Rogue X',
+        LIVE_EVENT.id,
+        LIVE_EVENT.title,
+        LIVE_EVENT.artist,
         streamingBZYAmount.toFixed(6),
         BZY_FLOW_RATE_PER_SECOND.toString(),
         streamDuration,
-        'Rogue X'
+        LIVE_EVENT.artist
       );
 
       // Show celebration modal
@@ -108,8 +142,8 @@ export const LiveEventsScreen: React.FC<LiveEventsScreenProps> = ({ navigation }
         .insert([
           {
             user_id: currentUser.id,
-            artist_name: 'Rogue X',
-            track_name: 'Midnight Vibes (NFT Exclusive)',
+            artist_name: LIVE_EVENT.artist,
+            track_name: LIVE_EVENT.title,
             bzy_earned: bzyAmount,
             usd_value: usdAmount,
             stream_duration_seconds: streamStartTime ? Math.floor((Date.now() - streamStartTime) / 1000) : 0,
@@ -134,12 +168,21 @@ export const LiveEventsScreen: React.FC<LiveEventsScreenProps> = ({ navigation }
   };
 
   const handleBackPress = () => {
+    stopPlayback();
     if (navigation?.goBack) {
       navigation.goBack();
     } else if (navigation?.navigate) {
       navigation.navigate('Accounts');
     }
   };
+
+  // Cleanup audio on unmount
+  useEffect(() => {
+    return () => {
+      stopPlayback();
+      audioService.cleanup();
+    };
+  }, []);
 
   // Flowing balance calculation (SoundMoney Protocol balance dance pattern) - BZY tokens
   const calculateFlowingBZYBalance = () => {
@@ -312,11 +355,11 @@ export const LiveEventsScreen: React.FC<LiveEventsScreenProps> = ({ navigation }
         {/* Currently Playing */}
         <View style={styles.currentTrackSection}>
           <View style={styles.currentTrackIcon}>
-            <Text style={styles.currentTrackEmoji}>🎵</Text>
+            <Text style={styles.currentTrackEmoji}>{LIVE_EVENT.emoji}</Text>
           </View>
           <View style={styles.currentTrackInfo}>
-            <Text style={styles.currentTrackTitle}>Midnight Vibes (NFT Exclusive)</Text>
-            <Text style={styles.currentTrackArtist}>Rogue X</Text>
+            <Text style={styles.currentTrackTitle}>{LIVE_EVENT.title}</Text>
+            <Text style={styles.currentTrackArtist}>{LIVE_EVENT.artist}</Text>
           </View>
           <View style={styles.playingIndicator}>
             <Animated.View style={[
@@ -337,6 +380,31 @@ export const LiveEventsScreen: React.FC<LiveEventsScreenProps> = ({ navigation }
             </Text>
           </TouchableOpacity>
         </View>
+
+        {/* Audio Progress Bar */}
+        {isStreaming && currentDuration && currentDuration > 0 && (
+          <View style={styles.audioProgressContainer}>
+            <View style={styles.progressBar}>
+              <View
+                style={[
+                  styles.progressFill,
+                  {
+                    backgroundColor: colors.brand.accent,
+                    width: `${getProgress()}%`,
+                  },
+                ]}
+              />
+            </View>
+            <View style={styles.progressTimeContainer}>
+              <Text style={[styles.progressTime, { color: colors.text.secondary }]}>
+                {formatTime(currentPosition)}
+              </Text>
+              <Text style={[styles.progressTime, { color: colors.text.secondary }]}>
+                {formatTime(currentDuration)}
+              </Text>
+            </View>
+          </View>
+        )}
 
         {/* Floating Streaming Payment Display Box */}
         {isStreaming && (
@@ -701,8 +769,8 @@ export const LiveEventsScreen: React.FC<LiveEventsScreenProps> = ({ navigation }
 
                 {/* Track Info */}
                 <View style={styles.trackInfoContainer}>
-                  <Text style={styles.trackInfoTitle}>Midnight Vibes (NFT Exclusive)</Text>
-                  <Text style={styles.trackInfoArtist}>by Rogue X</Text>
+                  <Text style={styles.trackInfoTitle}>{LIVE_EVENT.title}</Text>
+                  <Text style={styles.trackInfoArtist}>by {LIVE_EVENT.artist}</Text>
                   <Text style={styles.streamingTime}>
                     {streamStartTime ? Math.floor((Date.now() - streamStartTime) / 1000) : 0}s of streaming
                   </Text>
@@ -1002,6 +1070,31 @@ const styles = StyleSheet.create({
   playButtonText: {
     color: colors.text.primary,
     fontSize: 14,
+  },
+  // Audio Progress Bar Styles
+  audioProgressContainer: {
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.md,
+    gap: spacing.sm,
+  },
+  progressBar: {
+    height: 6,
+    backgroundColor: colors.background.tertiary,
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 3,
+  },
+  progressTimeContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.xs,
+  },
+  progressTime: {
+    ...typography.caption,
+    fontSize: 10,
   },
   // Floating Streaming Box Styles
   streamingFloatingBox: {

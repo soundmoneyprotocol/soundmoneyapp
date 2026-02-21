@@ -22,6 +22,8 @@ interface AudiusTrack {
   play_count: number;
   favorite_count: number;
   description?: string;
+  preview_url?: string;
+  stream_url?: string;
 }
 
 interface ApiResponse<T> {
@@ -147,6 +149,14 @@ class AudiusService {
   }
 
   /**
+   * Get stream URL for a track
+   */
+  getStreamUrl(trackId: string): string {
+    // Audius provides stream URLs via this endpoint pattern
+    return `${AUDIUS_API_BASE}/tracks/${trackId}/stream?app_name=${APP_NAME}`;
+  }
+
+  /**
    * Convert Audius track to app format
    */
   convertToAppTrack(audiusTrack: AudiusTrack) {
@@ -162,6 +172,7 @@ class AudiusService {
       artistHandle: audiusTrack.user.handle,
       genre: audiusTrack.genre || 'Uncategorized',
       duration: durationFormatted,
+      durationMs: audiusTrack.duration,
       streamPrice: '0.001', // 0.001 BZY per second
       coverArt: audiusTrack.artwork?.['480x480'] || '🎵',
       isPlaying: false,
@@ -170,6 +181,8 @@ class AudiusService {
       favoriteCount: audiusTrack.favorite_count,
       description: audiusTrack.description,
       audiusId: audiusTrack.id,
+      audioUrl: this.getStreamUrl(audiusTrack.id),
+      preview: audiusTrack.preview_url || this.getStreamUrl(audiusTrack.id),
     };
   }
 }

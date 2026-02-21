@@ -181,6 +181,7 @@ class SpotifyService {
       artistHandle: spotifyTrack.artists[0]?.id || '',
       genre: 'Spotify', // Would need to fetch genre separately
       duration: durationFormatted,
+      durationMs: spotifyTrack.duration_ms,
       streamPrice: '0.001', // 0.001 BZY per second
       coverArt: albumArt,
       isPlaying: false,
@@ -189,6 +190,7 @@ class SpotifyService {
       spotifyId: spotifyTrack.id,
       popularity: spotifyTrack.popularity,
       preview: spotifyTrack.preview_url,
+      audioUrl: spotifyTrack.preview_url, // Use preview URL for playback
       spotifyUrl: spotifyTrack.external_urls.spotify,
     };
   }
