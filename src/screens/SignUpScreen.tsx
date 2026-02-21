@@ -8,6 +8,7 @@ import {
   TextInput,
   TouchableOpacity,
   Alert,
+  Pressable,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors, typography } from '../theme/colors';
@@ -24,13 +25,14 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
   onSignIn,
   onBack,
 }) => {
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
   const handleEmailSignUp = async () => {
-    if (!email || !password || !confirmPassword) {
+    if (!name || !email || !password || !confirmPassword) {
       Alert.alert('Error', 'Please fill in all fields');
       return;
     }
@@ -40,16 +42,17 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
       return;
     }
 
-    if (password.length < 8) {
-      Alert.alert('Error', 'Password must be at least 8 characters');
+    if (password.length < 6) {
+      Alert.alert('Error', 'Password must be at least 6 characters');
       return;
     }
 
     setIsLoading(true);
     try {
-      await onSignUp('email', { email, password });
+      await onSignUp('email', { name, email, password });
     } catch (error) {
-      Alert.alert('Error', 'Failed to create account');
+      const errorMessage = error instanceof Error ? error.message : 'Failed to create account';
+      Alert.alert('Error', errorMessage);
     } finally {
       setIsLoading(false);
     }
@@ -86,6 +89,18 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
             </View>
 
             <View style={styles.socialButtons}>
+              <Pressable
+                onPress={() => handleSocialSignUp('audius')}
+                disabled={isLoading}
+                style={({ pressed }) => [
+                  styles.audiusButton,
+                  pressed && styles.audiusButtonPressed,
+                  isLoading && styles.disabledButton,
+                ]}
+              >
+                <Text style={styles.audiusButtonText}>🎵 Continue with Audius</Text>
+              </Pressable>
+
               <SocialButton
                 icon="🎵"
                 title="Continue with Spotify"
@@ -145,6 +160,19 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
 
             <View style={styles.form}>
               <View style={styles.inputGroup}>
+                <Text style={styles.label}>Full Name</Text>
+                <TextInput
+                  style={styles.input}
+                  value={name}
+                  onChangeText={setName}
+                  placeholder="Enter your full name"
+                  placeholderTextColor={colors.text.secondary}
+                  autoCapitalize="words"
+                  editable={!isLoading}
+                />
+              </View>
+
+              <View style={styles.inputGroup}>
                 <Text style={styles.label}>Email</Text>
                 <TextInput
                   style={styles.input}
@@ -155,6 +183,7 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
                   keyboardType="email-address"
                   autoCapitalize="none"
                   autoCorrect={false}
+                  editable={!isLoading}
                 />
               </View>
 
@@ -164,9 +193,10 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
                   style={styles.input}
                   value={password}
                   onChangeText={setPassword}
-                  placeholder="Create a password"
+                  placeholder="Create a password (min 6 characters)"
                   placeholderTextColor={colors.text.secondary}
                   secureTextEntry
+                  editable={!isLoading}
                 />
               </View>
 
@@ -179,6 +209,7 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
                   placeholder="Confirm your password"
                   placeholderTextColor={colors.text.secondary}
                   secureTextEntry
+                  editable={!isLoading}
                 />
               </View>
 
@@ -277,6 +308,25 @@ const styles = StyleSheet.create({
   socialButtons: {
     gap: 12,
     marginBottom: 32,
+  },
+  audiusButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#cc0fe0',
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 0,
+  },
+  audiusButtonPressed: {
+    backgroundColor: '#a30cb3',
+  },
+  audiusButtonText: {
+    color: '#ffffff',
+    fontWeight: '700',
+    fontSize: 16,
+    textAlign: 'center',
+    fontFamily: 'Helvetica, Arial, sans-serif',
   },
   socialButton: {
     flexDirection: 'row',

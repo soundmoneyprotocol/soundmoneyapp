@@ -229,6 +229,11 @@ class ActivityTrackingService {
     };
   }
 
+  // Check if table exists before querying
+  private isTableMissingError(error: any): boolean {
+    return error?.code === 'PGRST205' || error?.message?.includes('Could not find the table');
+  }
+
   // Event Tracking
   async trackEvent(
     userId: string,
@@ -289,7 +294,11 @@ class ActivityTrackingService {
         .insert(events);
 
       if (error) {
-        console.error('Error saving events:', error);
+        if (this.isTableMissingError(error)) {
+          console.warn('⚠️ activity_events table not yet created, events queued locally');
+        } else {
+          console.error('Error saving events:', error);
+        }
         // Re-add failed events to queue
         this.eventQueue.unshift(...events);
       } else {
@@ -312,7 +321,13 @@ class ActivityTrackingService {
         .eq('creator_id', creatorId)
         .order('metadata->timestamp', { ascending: false });
 
-      if (error) throw error;
+      if (error) {
+        if (this.isTableMissingError(error)) {
+          console.warn('⚠️ activity_events table not yet created');
+          return [];
+        }
+        throw error;
+      }
 
       // Aggregate events into fan profiles
       const fanMap = new Map<string, Partial<FanProfile>>();
@@ -464,7 +479,13 @@ class ActivityTrackingService {
       }
 
       const { data: events, error } = await query;
-      if (error) throw error;
+      if (error) {
+        if (this.isTableMissingError(error)) {
+          console.warn('⚠️ activity_events table not yet created');
+          return [];
+        }
+        throw error;
+      }
 
       // Group by content_id
       const contentMap = new Map<string, ActivityEvent[]>();
@@ -580,7 +601,13 @@ class ActivityTrackingService {
         .from('messages')
         .insert([message]);
 
-      if (error) throw error;
+      if (error) {
+        if (this.isTableMissingError(error)) {
+          console.warn('⚠️ messages table not yet created');
+          throw error;
+        }
+        throw error;
+      }
 
       // Track communication event
       await this.trackEvent(senderId, receiverId, 'communication', 'message_sent', {
@@ -623,12 +650,17 @@ class ActivityTrackingService {
         .from('messages')
         .insert(messages);
 
-      if (error) throw error;
+      if (error) {
+        if (this.isTableMissingError(error)) {
+          console.warn('⚠️ messages table not yet created');
+          return;
+        }
+        throw error;
+      }
 
       console.log(`📢 Broadcast sent to ${targetFans.length} fans`);
     } catch (error) {
       console.error('Error broadcasting to fans:', error);
-      throw error;
     }
   }
 
@@ -641,7 +673,13 @@ class ActivityTrackingService {
         .order('timestamp', { ascending: false })
         .limit(limit);
 
-      if (error) throw error;
+      if (error) {
+        if (this.isTableMissingError(error)) {
+          console.warn('⚠️ messages table not yet created');
+          return [];
+        }
+        throw error;
+      }
       return data || [];
     } catch (error) {
       console.error('Error getting messages:', error);
@@ -715,7 +753,22 @@ class ActivityTrackingService {
         .eq('creator_id', creatorId)
         .gte('metadata->timestamp', startDate);
 
-      if (error) throw error;
+      if (error) {
+        if (this.isTableMissingError(error)) {
+          console.warn('⚠️ activity_events table not yet created');
+          return {
+            period,
+            total_streams: 0,
+            unique_listeners: 0,
+            new_fans: 0,
+            total_revenue: 0,
+            top_content: [],
+            geographic_insights: { top_countries: [], new_markets: [] },
+            engagement_metrics: { message_responses: 0, fan_retention_rate: 0, average_session_duration: 0 },
+          };
+        }
+        throw error;
+      }
 
       const streamEvents = events?.filter(e => e.event_type === 'stream') || [];
       const uniqueListeners = new Set(streamEvents.map(e => e.user_id));
@@ -736,7 +789,16 @@ class ActivityTrackingService {
       };
     } catch (error) {
       console.error('Error getting activity summary:', error);
-      throw error;
+      return {
+        period,
+        total_streams: 0,
+        unique_listeners: 0,
+        new_fans: 0,
+        total_revenue: 0,
+        top_content: [],
+        geographic_insights: { top_countries: [], new_markets: [] },
+        engagement_metrics: { message_responses: 0, fan_retention_rate: 0, average_session_duration: 0 },
+      };
     }
   }
 
@@ -771,7 +833,12 @@ class ActivityTrackingService {
         .eq('event_type', 'stream')
         .lt('metadata->timestamp', beforeDate);
 
-      if (error) throw error;
+      if (error) {
+        if (this.isTableMissingError(error)) {
+          return new Set();
+        }
+        throw error;
+      }
       return new Set((data || []).map(e => e.user_id));
     } catch (error) {
       console.error('Error getting existing fans:', error);

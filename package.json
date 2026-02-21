@@ -11,7 +11,7 @@
   "dependencies": {
     "@magic-ext/react-native-bare-oauth": "^29.0.0",
     "@magic-sdk/react-native-bare": "^33.0.0",
-    "@phantom/react-native-sdk": "^1.1.0",
+    "@phantom/react-native-sdk": "^1.0.3",
     "@react-native-async-storage/async-storage": "^2.2.0",
     "@react-navigation/bottom-tabs": "^7.8.6",
     "@react-navigation/native": "^7.1.21",

@@ -8,6 +8,7 @@ import {
   TextInput,
   TouchableOpacity,
   Alert,
+  Pressable,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors, typography } from '../theme/colors';
@@ -77,6 +78,18 @@ export const SignInScreen: React.FC<SignInScreenProps> = ({
             </View>
 
             <View style={styles.socialButtons}>
+              <Pressable
+                onPress={() => handleSocialSignIn('audius')}
+                disabled={isLoading}
+                style={({ pressed }) => [
+                  styles.audiusButton,
+                  pressed && styles.audiusButtonPressed,
+                  isLoading && styles.disabledButton,
+                ]}
+              >
+                <Text style={styles.audiusButtonText}>🎵 Continue with Audius</Text>
+              </Pressable>
+
               <SocialButton
                 icon="🎵"
                 title="Continue with Spotify"
@@ -260,6 +273,26 @@ const styles = StyleSheet.create({
   socialButtons: {
     gap: 12,
     marginBottom: 32,
+  },
+  // Audius Button Styles - Same size as other social buttons
+  audiusButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#cc0fe0',
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 0,
+  },
+  audiusButtonPressed: {
+    backgroundColor: '#a30cb3',
+  },
+  audiusButtonText: {
+    color: '#ffffff',
+    fontWeight: '700',
+    fontSize: 16,
+    textAlign: 'center',
+    fontFamily: 'Helvetica, Arial, sans-serif',
   },
   socialButton: {
     flexDirection: 'row',

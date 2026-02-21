@@ -74,6 +74,13 @@ export const MoreScreen: React.FC<MoreScreenProps> = ({ navigation }) => {
           action: () => navigation?.navigate('DarkProfile'),
         },
         {
+          title: 'Listening History',
+          subtitle: 'View your songs and live streams',
+          emoji: '🎵',
+          type: 'navigation',
+          action: () => navigation?.navigate('Feed'),
+        },
+        {
           title: 'Subscription',
           subtitle: 'Manage your subscription plan',
           emoji: '💳',

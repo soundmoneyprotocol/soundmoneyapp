@@ -193,12 +193,18 @@ export function useCurrentUser() {
   return { user, loading, error, refetch: fetchUser };
 }
 
-// Hook for health check
-export function useHealthCheck() {
+// Hook for health check - disabled by default to prevent network errors during initialization
+// Only use if you have a backend API running at localhost:3001
+export function useHealthCheck(enabled: boolean = false) {
   const [isHealthy, setIsHealthy] = useState<boolean | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!enabled); // Not loading if disabled
 
   useEffect(() => {
+    if (!enabled) {
+      setIsHealthy(null);
+      return;
+    }
+
     const checkHealth = async () => {
       try {
         const result = await apiService.healthCheck();
@@ -211,7 +217,7 @@ export function useHealthCheck() {
     };
 
     checkHealth();
-  }, []);
+  }, [enabled]);
 
   return { isHealthy, loading };
 }

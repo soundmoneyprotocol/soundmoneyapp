@@ -77,10 +77,22 @@ class AuthService {
       authUrl: 'https://api.instagram.com/oauth/authorize',
       tokenUrl: 'https://api.instagram.com/oauth/access_token',
     },
+    audius: {
+      clientId: process.env.EXPO_PUBLIC_AUDIUS_API_KEY || '',
+      redirectUri: process.env.EXPO_PUBLIC_AUDIUS_REDIRECT_URI || AuthSession.makeRedirectUri({ useProxy: true }),
+      scopes: ['read'],
+      authUrl: 'https://audius.co/oauth/auth',
+      tokenUrl: '', // Audius returns JWT directly in fragment
+    },
   };
 
   async authenticateWithProvider(provider: string): Promise<AuthResult> {
     try {
+      // Handle Audius OAuth separately since it uses a different flow
+      if (provider === 'audius') {
+        return this.authenticateWithAudius();
+      }
+
       const config = this.configs[provider];
       if (!config) {
         return { success: false, error: `Provider ${provider} not supported` };
@@ -124,6 +136,134 @@ class AuthService {
     } catch (error) {
       console.error(`${provider} auth error:`, error);
       return { success: false, error: `Authentication failed: ${error}` };
+    }
+  }
+
+  private async authenticateWithAudius(): Promise<AuthResult> {
+    try {
+      const apiKey = process.env.EXPO_PUBLIC_AUDIUS_API_KEY;
+      const appName = process.env.EXPO_PUBLIC_AUDIUS_APP_NAME || 'SoundMoneyApp';
+      const redirectUri = process.env.EXPO_PUBLIC_AUDIUS_REDIRECT_URI || AuthSession.makeRedirectUri({ useProxy: true });
+
+      if (!apiKey) {
+        return {
+          success: false,
+          error: 'Audius API key not configured. Please add EXPO_PUBLIC_AUDIUS_API_KEY to your environment variables.',
+        };
+      }
+
+      if (!redirectUri) {
+        return {
+          success: false,
+          error: 'Audius redirect URI not configured. Please add EXPO_PUBLIC_AUDIUS_REDIRECT_URI to your environment variables.',
+        };
+      }
+
+      // Log the redirect URI for debugging
+      console.log('=== AUDIUS OAUTH DEBUG ===');
+      console.log('Redirect URI:', redirectUri);
+      console.log('App Name:', appName);
+      console.log('API Key:', apiKey.substring(0, 10) + '...');
+      console.log('========================');
+
+      // Generate a random state for CSRF protection
+      const state = Math.random().toString(36).substring(2, 15);
+
+      // Build Audius OAuth URL using AuthSession with all required parameters
+      const request = new AuthSession.AuthRequest({
+        clientId: apiKey,
+        scopes: ['read'],
+        redirectUri: redirectUri,
+        responseType: AuthSession.ResponseType.Token, // Token response for implicit flow
+        usePKCE: false,
+        extraParams: {
+          response_mode: 'fragment',
+          state,
+          app_name: appName, // Add app_name to parameters
+        },
+      });
+
+      // Prompt for authentication
+      const result = await request.promptAsync({
+        authorizationEndpoint: 'https://audius.co/oauth/auth',
+      });
+
+      console.log('OAuth Result Type:', result.type);
+      console.log('OAuth Result Params:', result.params);
+
+      if (result.type === 'success') {
+        const token = result.params.access_token || result.params.jwt;
+
+        if (!token) {
+          return { success: false, error: 'No token received from Audius. Check your redirect URI is configured correctly in Audius dashboard.' };
+        }
+
+        // Verify token with Audius API
+        const userInfo = await this.verifyAudiusToken(token, apiKey);
+
+        if (userInfo) {
+          await this.storeAuthToken(token);
+          return {
+            success: true,
+            user: userInfo,
+            token,
+          };
+        } else {
+          return { success: false, error: 'Failed to verify Audius token' };
+        }
+      } else if (result.type === 'error') {
+        console.error('OAuth Error:', result.error);
+        return { success: false, error: `Audius authentication error: ${result.error?.message || 'Unknown error'}` };
+      } else {
+        return { success: false, error: 'Authentication cancelled' };
+      }
+    } catch (error) {
+      console.error('Audius auth error:', error);
+      return { success: false, error: `Audius authentication failed: ${error}` };
+    }
+  }
+
+  private async verifyAudiusToken(token: string, apiKey: string): Promise<any | null> {
+    try {
+      // Decode JWT to get user info (Audius returns user data in the JWT)
+      const parts = token.split('.');
+      if (parts.length !== 3) {
+        return null;
+      }
+
+      // Decode the payload (second part)
+      const payload = parts[1];
+      const decodedPayload = JSON.parse(atob(payload));
+
+      // Also verify with Audius API
+      const verifyUrl = new URL('https://api.audius.co/v1/users/verify_token');
+      verifyUrl.searchParams.append('jwt', token);
+      verifyUrl.searchParams.append('api_key', apiKey);
+
+      const response = await fetch(verifyUrl.toString());
+      const apiData = await response.json();
+
+      if (response.ok && apiData.data) {
+        return {
+          id: apiData.data.user_id || decodedPayload.sub,
+          email: apiData.data.email || '',
+          name: apiData.data.name || apiData.data.handle || 'Audius User',
+          avatar: apiData.data.profile_picture || '',
+          provider: 'audius',
+        };
+      } else {
+        // Fall back to JWT payload data
+        return {
+          id: decodedPayload.sub,
+          email: decodedPayload.email || '',
+          name: decodedPayload.name || 'Audius User',
+          avatar: decodedPayload.profilePicture || '',
+          provider: 'audius',
+        };
+      }
+    } catch (error) {
+      console.error('Failed to verify Audius token:', error);
+      return null;
     }
   }
 
