@@ -4,7 +4,7 @@
  * Shows streaming history with earnings information
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -212,13 +212,13 @@ export const FeedScreen: React.FC<FeedScreenProps> = ({ navigation }) => {
   }, 0);
   const totalUSD = totalBZY * 0.02;
 
-  const handleGoBack = () => {
+  const handleGoBack = useCallback(() => {
     if (navigation?.canGoBack?.()) {
       navigation.goBack();
-    } else if (navigation?.navigate) {
-      navigation.navigate('AccountMain');
+    } else {
+      navigation?.navigate('More');
     }
-  };
+  }, [navigation]);
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background.primary }]}>
