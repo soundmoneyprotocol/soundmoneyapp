@@ -301,6 +301,9 @@ class AudiusAuthService {
 
   /**
    * Fetch user profile from Audius API
+
+  /**
+   * Fetch user profile from Audius API
    */
   private async fetchUserProfile(token: AudiusAuthToken): Promise<AudiusAuthResult> {
     try {
@@ -312,20 +315,31 @@ class AudiusAuthService {
       }
 
       const apiUrl = this.AUDIUS_API_URLS[this.config.environment];
+      const url = `${apiUrl}/users/me`;
 
       console.log('👤 Fetching user profile from Audius API...');
+      console.log(`   URL: ${url}`);
+      console.log(`   Auth: ${token.tokenType} ${token.accessToken?.substring(0, 20)}...`);
 
-      const response = await fetch(`${apiUrl}/users/me`, {
+      const response = await fetch(url, {
         headers: {
           Authorization: `${token.tokenType} ${token.accessToken}`,
         },
       });
 
+      console.log(`   Response Status: ${response.status} ${response.statusText}`);
+
       if (!response.ok) {
-        console.error('Failed to fetch user profile:', response.status);
+        let errorBody = '';
+        try {
+          errorBody = await response.text();
+          console.error('❌ Audius API Error Response:', errorBody.substring(0, 500));
+        } catch (e) {
+          console.error('❌ Could not read error response body');
+        }
         return {
           success: false,
-          error: 'Failed to fetch user profile',
+          error: `Audius API error: ${response.status} - ${errorBody.substring(0, 200)}`,
         };
       }
 
@@ -345,6 +359,7 @@ class AudiusAuthService {
       };
 
       console.log('✅ User profile fetched successfully');
+      console.log(`   User: ${user.name} (@${user.handle})`);
       return {
         success: true,
         user,
