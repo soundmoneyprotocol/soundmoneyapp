@@ -8,10 +8,14 @@ import {
   TextInput,
   TouchableOpacity,
   Alert,
+  Pressable,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors, typography } from '../theme/colors';
 import { Button } from '../components/Button';
+import { AudiusOAuthModal } from '../components/AudiusOAuthModal';
+import { useAudiusOAuth } from '../hooks/useAudiusOAuth';
+import { useSpotifyOAuth } from '../hooks/useSpotifyOAuth';
 
 interface SignUpScreenProps {
   onSignUp: (method: string, data?: any) => void;
@@ -24,13 +28,16 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
   onSignIn,
   onBack,
 }) => {
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const { isOAuthModalVisible: isAudiusModalVisible, oauthUrl: audiusUrl, showOAuthModal: showAudiusModal, hideOAuthModal: hideAudiusModal, handleTokenReceived: handleAudiusToken } = useAudiusOAuth();
+  const { isOAuthModalVisible: isSpotifyModalVisible, oauthUrl: spotifyUrl, showOAuthModal: showSpotifyModal, hideOAuthModal: hideSpotifyModal, handleTokenReceived: handleSpotifyToken } = useSpotifyOAuth();
 
   const handleEmailSignUp = async () => {
-    if (!email || !password || !confirmPassword) {
+    if (!name || !email || !password || !confirmPassword) {
       Alert.alert('Error', 'Please fill in all fields');
       return;
     }
@@ -40,22 +47,33 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
       return;
     }
 
-    if (password.length < 8) {
-      Alert.alert('Error', 'Password must be at least 8 characters');
+    if (password.length < 6) {
+      Alert.alert('Error', 'Password must be at least 6 characters');
       return;
     }
 
     setIsLoading(true);
     try {
-      await onSignUp('email', { email, password });
+      await onSignUp('email', { name, email, password });
     } catch (error) {
-      Alert.alert('Error', 'Failed to create account');
+      const errorMessage = error instanceof Error ? error.message : 'Failed to create account';
+      Alert.alert('Error', errorMessage);
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleSocialSignUp = async (provider: string) => {
+    if (provider === 'audius') {
+      showAudiusModal();
+      return;
+    }
+
+    if (provider === 'spotify') {
+      showSpotifyModal();
+      return;
+    }
+
     setIsLoading(true);
     try {
       await onSignUp(provider);
@@ -64,6 +82,22 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleAudiusOAuthToken = (token: string) => {
+    console.log('✅ Audius OAuth token received');
+    // Pass token directly to onSignUp - don't call handleAudiusToken separately
+    // The modal will close and handleTokenReceived will be called, which resolves the token
+    // But we also need to pass the token to onSignUp for direct processing
+    handleAudiusToken(token);
+    onSignUp('audius', { token });
+  };
+
+  const handleSpotifyOAuthToken = (token: string) => {
+    console.log('✅ Spotify OAuth token received');
+    // Pass token directly to onSignUp
+    handleSpotifyToken(token);
+    onSignUp('spotify', { token });
   };
 
   return (
@@ -86,13 +120,30 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
             </View>
 
             <View style={styles.socialButtons}>
-              <SocialButton
-                icon="🎵"
-                title="Continue with Spotify"
+              <Pressable
+                onPress={() => handleSocialSignUp('audius')}
+                disabled={isLoading}
+                style={({ pressed }) => [
+                  styles.audiusButton,
+                  pressed && styles.audiusButtonPressed,
+                  isLoading && styles.disabledButton,
+                ]}
+              >
+                <Text style={styles.audiusButtonText}>🎵 Continue with Audius</Text>
+              </Pressable>
+
+              <Pressable
                 onPress={() => handleSocialSignUp('spotify')}
                 disabled={isLoading}
-                style={styles.spotifyButton}
-              />
+                style={({ pressed }) => [
+                  styles.spotifyButton,
+                  pressed && styles.spotifyButtonPressed,
+                  isLoading && styles.disabledButton,
+                ]}
+              >
+                <Text style={styles.spotifyButtonText}>🎵 Continue with Spotify</Text>
+              </Pressable>
+
               <SocialButton
                 icon="🍎"
                 title="Continue with Apple"
@@ -145,6 +196,19 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
 
             <View style={styles.form}>
               <View style={styles.inputGroup}>
+                <Text style={styles.label}>Full Name</Text>
+                <TextInput
+                  style={styles.input}
+                  value={name}
+                  onChangeText={setName}
+                  placeholder="Enter your full name"
+                  placeholderTextColor={colors.text.secondary}
+                  autoCapitalize="words"
+                  editable={!isLoading}
+                />
+              </View>
+
+              <View style={styles.inputGroup}>
                 <Text style={styles.label}>Email</Text>
                 <TextInput
                   style={styles.input}
@@ -155,6 +219,7 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
                   keyboardType="email-address"
                   autoCapitalize="none"
                   autoCorrect={false}
+                  editable={!isLoading}
                 />
               </View>
 
@@ -164,9 +229,10 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
                   style={styles.input}
                   value={password}
                   onChangeText={setPassword}
-                  placeholder="Create a password"
+                  placeholder="Create a password (min 6 characters)"
                   placeholderTextColor={colors.text.secondary}
                   secureTextEntry
+                  editable={!isLoading}
                 />
               </View>
 
@@ -179,6 +245,7 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
                   placeholder="Confirm your password"
                   placeholderTextColor={colors.text.secondary}
                   secureTextEntry
+                  editable={!isLoading}
                 />
               </View>
 
@@ -201,6 +268,24 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
           </View>
         </ScrollView>
       </LinearGradient>
+
+      {audiusUrl && (
+        <AudiusOAuthModal
+          visible={isAudiusModalVisible}
+          authUrl={audiusUrl}
+          onTokenReceived={handleAudiusOAuthToken}
+          onCancel={hideAudiusModal}
+        />
+      )}
+
+      {spotifyUrl && (
+        <AudiusOAuthModal
+          visible={isSpotifyModalVisible}
+          authUrl={spotifyUrl}
+          onTokenReceived={handleSpotifyOAuthToken}
+          onCancel={hideSpotifyModal}
+        />
+      )}
     </SafeAreaView>
   );
 };
@@ -278,6 +363,42 @@ const styles = StyleSheet.create({
     gap: 12,
     marginBottom: 32,
   },
+  audiusButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#cc0fe0',
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 0,
+  },
+  audiusButtonPressed: {
+    backgroundColor: '#a30cb3',
+  },
+  audiusButtonText: {
+    color: '#ffffff',
+    fontWeight: '700',
+    fontSize: 16,
+    textAlign: 'center',
+  },
+  spotifyButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#1DB954',
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 0,
+  },
+  spotifyButtonPressed: {
+    backgroundColor: '#1aa34a',
+  },
+  spotifyButtonText: {
+    color: '#ffffff',
+    fontWeight: '700',
+    fontSize: 16,
+    textAlign: 'center',
+  },
   socialButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -297,10 +418,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     flex: 1,
     textAlign: 'center',
-  },
-  spotifyButton: {
-    backgroundColor: '#1DB954',
-    borderColor: '#1DB954',
   },
   appleButton: {
     backgroundColor: '#000000',

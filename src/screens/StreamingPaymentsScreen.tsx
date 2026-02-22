@@ -9,6 +9,7 @@ import {
   Dimensions,
   Alert,
   ActivityIndicator,
+  Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -136,7 +137,7 @@ export const StreamingPaymentsScreen: React.FC<StreamingPaymentsScreenProps> = (
     },
   ];
 
-  const tabs = ['Streams', 'Indexes', 'Super Tokens'];
+  const tabs = ['Streams', 'Indexes', 'Streaming Tokens'];
   const filters = ['Incoming', 'Outgoing'];
   const networks = ['localhost', 'devnet', 'testnet', 'mainnet-beta'];
 
@@ -188,6 +189,21 @@ export const StreamingPaymentsScreen: React.FC<StreamingPaymentsScreenProps> = (
     console.log(`Wrapping ${wrapAmount} BZY for wallet ${connectedAddress}`);
     Alert.alert('Success', `Initiated wrapping of ${wrapAmount} BZY tokens`);
     setWrapAmount('');
+  };
+
+  const handleOpenTokenWrapDocs = async () => {
+    const url = 'https://www.solana-program.com/docs/token-wrap';
+    try {
+      const supported = await Linking.canOpenURL(url);
+      if (supported) {
+        await Linking.openURL(url);
+      } else {
+        Alert.alert('Error', 'Unable to open documentation link');
+      }
+    } catch (error) {
+      console.error('Error opening URL:', error);
+      Alert.alert('Error', 'Failed to open documentation');
+    }
   };
 
   const handleConnectToPool = () => {
@@ -572,6 +588,25 @@ export const StreamingPaymentsScreen: React.FC<StreamingPaymentsScreenProps> = (
               </TouchableOpacity>
             </View>
           </View>
+
+          {/* Token Wrap Documentation Link */}
+          <TouchableOpacity
+            style={[styles.docLink, { backgroundColor: colors.background.card, borderLeftColor: colors.brand.accent }]}
+            onPress={handleOpenTokenWrapDocs}
+          >
+            <View style={styles.docLinkContent}>
+              <Ionicons name="information-circle" size={20} color={colors.brand.accent} />
+              <View style={styles.docLinkText}>
+                <Text style={[styles.docLinkTitle, { color: colors.text.primary }]}>
+                  Learn About Token Wrapping
+                </Text>
+                <Text style={[styles.docLinkDescription, { color: colors.text.secondary }]}>
+                  View Solana documentation on token wrapping
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={colors.text.secondary} />
+          </TouchableOpacity>
         </View>
 
       </ScrollView>
@@ -870,6 +905,7 @@ const styles = StyleSheet.create({
   },
   wrapContainer: {
     marginTop: spacing.md,
+    marginBottom: spacing.lg,
   },
   wrapLabel: {
     ...typography.body,
@@ -905,5 +941,32 @@ const styles = StyleSheet.create({
   wrapButtonText: {
     ...typography.body,
     fontWeight: '600',
+  },
+  docLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    borderRadius: 8,
+    borderLeftWidth: 4,
+    marginTop: spacing.md,
+    marginBottom: spacing.lg,
+  },
+  docLinkContent: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  docLinkText: {
+    flex: 1,
+  },
+  docLinkTitle: {
+    ...typography.body,
+    fontWeight: '600',
+    marginBottom: spacing.xs,
+  },
+  docLinkDescription: {
+    ...typography.caption,
   },
 });

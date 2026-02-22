@@ -51,7 +51,22 @@
       "Bash(npx expo run:ios:*)",
       "Bash(xcrun simctl install:*)",
       "WebFetch(domain:docs.magic.link)",
-      "WebFetch(domain:audiusproject.github.io)"
+      "WebFetch(domain:audiusproject.github.io)",
+      "WebFetch(domain:solana.com)",
+      "WebSearch",
+      "WebFetch(domain:docs.phantom.com)",
+      "WebFetch(domain:www.npmjs.com)",
+      "WebFetch(domain:solana-labs.github.io)",
+      "WebFetch(domain:audius.co)",
+      "WebFetch(domain:docs.audius.org)",
+      "WebFetch(domain:www.solana-program.com)",
+      "WebFetch(domain:supabase.com)",
+      "Bash(head:*)",
+      "Bash(grep 8082:*)",
+      "Bash(xargs -r kill -9)",
+      "Bash(python3:*)",
+      "mcp__ide__getDiagnostics",
+      "Bash(grep:*)"
     ],
     "deny": [],
     "ask": []

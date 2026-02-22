@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { stripeService } from '../services/stripe';
-import { db } from '../services/supabase';
+import { supabase as db } from '../services/supabase';
 import { AuthenticatedRequest } from '../middleware/auth';
 import { asyncHandler, AppError } from '../middleware/errorHandler';
 

@@ -12,12 +12,14 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, typography } from '../theme/colors';
 import { NewCoinScreen } from './NewCoinScreen';
 import { useBlockchain } from '../hooks/useBlockchain';
 import { useCurrentUser, useBezyPrice, useBezyBalance, useHealthCheck } from '../hooks/useApi';
 import { useSolanaBurnAirdrop } from '../hooks/useSolana';
 import { StripePaymentModal } from '../components/StripePaymentModal';
+import { poolAddressService, PoolAddress } from '../services/poolAddressService';
 
 interface BezyScreenProps {
   navigation?: any;
@@ -29,6 +31,9 @@ export const BezyScreen: React.FC<BezyScreenProps> = ({ navigation }) => {
   const [showBuyBezyModal, setShowBuyBezyModal] = useState(false);
   const [showStripeModal, setShowStripeModal] = useState(false);
   const [purchaseAmount, setPurchaseAmount] = useState('100');
+  const [generatedPool, setGeneratedPool] = useState<PoolAddress | null>(null);
+  const [poolCopied, setPoolCopied] = useState(false);
+  const [memberCopied, setMemberCopied] = useState(false);
 
   // Blockchain integration
   const {
@@ -73,7 +78,12 @@ export const BezyScreen: React.FC<BezyScreenProps> = ({ navigation }) => {
     console.log('💼 Wallet status:', { connected: wallet.connected, address: wallet.address });
   }, [wallet]);
 
-  const handleLaunchToken = () => {
+  const handleLaunchPool = () => {
+    // Generate a new streaming pool address with member address
+    const newPool = poolAddressService.createStreamingPool('SoundMoney Streaming Pool', 'token-2022');
+    setGeneratedPool(newPool);
+    setPoolCopied(false);
+    setMemberCopied(false);
     setShowLaunchModal(true);
   };
 
@@ -232,6 +242,30 @@ export const BezyScreen: React.FC<BezyScreenProps> = ({ navigation }) => {
     }
   };
 
+  const handleCopyPoolAddress = async () => {
+    if (generatedPool) {
+      try {
+        setPoolCopied(true);
+        // In a real app, this would use React Native Clipboard API
+        setTimeout(() => setPoolCopied(false), 2000);
+      } catch (error) {
+        Alert.alert('Error', 'Failed to copy address');
+      }
+    }
+  };
+
+  const handleCopyMemberAddress = async () => {
+    if (generatedPool) {
+      try {
+        setMemberCopied(true);
+        // In a real app, this would use React Native Clipboard API
+        setTimeout(() => setMemberCopied(false), 2000);
+      } catch (error) {
+        Alert.alert('Error', 'Failed to copy address');
+      }
+    }
+  };
+
   if (showNewCoinScreen) {
     return <NewCoinScreen navigation={{ ...navigation, goBack: handleBackFromNewCoin }} />;
   }
@@ -300,9 +334,9 @@ export const BezyScreen: React.FC<BezyScreenProps> = ({ navigation }) => {
           </View>
         </View>
 
-        {/* Launch Token Button */}
-        <TouchableOpacity style={styles.launchButton} onPress={handleLaunchToken}>
-          <Text style={styles.launchButtonText}>Launch Token</Text>
+        {/* Launch Pool Button */}
+        <TouchableOpacity style={styles.launchButton} onPress={handleLaunchPool}>
+          <Text style={styles.launchButtonText}>Launch Pool</Text>
         </TouchableOpacity>
 
         {/* Token Distribution Donut Chart */}
@@ -424,7 +458,7 @@ export const BezyScreen: React.FC<BezyScreenProps> = ({ navigation }) => {
         </View>
       </ScrollView>
 
-      {/* Launch Token Modal */}
+      {/* Launch Pool Modal */}
       <Modal
         visible={showLaunchModal}
         transparent={true}
@@ -435,7 +469,7 @@ export const BezyScreen: React.FC<BezyScreenProps> = ({ navigation }) => {
           <View style={styles.modalContent}>
             {/* Modal Header */}
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Launch Token</Text>
+              <Text style={styles.modalTitle}>Launch Pool</Text>
               <TouchableOpacity style={styles.modalCloseButton} onPress={handleCloseModal}>
                 <Text style={styles.modalCloseText}>✕</Text>
               </TouchableOpacity>
@@ -443,6 +477,181 @@ export const BezyScreen: React.FC<BezyScreenProps> = ({ navigation }) => {
 
             {/* Modal Body */}
             <ScrollView style={styles.modalBody}>
+              {/* Pool Address Section */}
+              {generatedPool && (
+                <View style={styles.poolAddressSection}>
+                  <Text style={styles.modalSectionTitle}>🏊 Generated Pool Addresses</Text>
+                  <Text style={styles.modalDescription}>
+                    Your streaming pool and member addresses have been generated and are ready to use in the Streaming Payments module.
+                  </Text>
+
+                  {/* Pool Address Card */}
+                  <View style={[styles.poolAddressCard, { backgroundColor: colors.background.card }]}>
+                    <View style={styles.poolAddressHeader}>
+                      <View>
+                        <Text style={[styles.poolAddressLabel, { color: colors.text.secondary }]}>Pool Address</Text>
+                        <Text style={[styles.poolAddressType, { color: colors.brand.accent }]}>
+                          {generatedPool.tokenProgram === 'token-2022' ? '⭐ Token-2022' : '💰 SPL Token'}
+                        </Text>
+                      </View>
+                      <TouchableOpacity
+                        style={[styles.copyButton, { backgroundColor: poolCopied ? colors.brand.success : colors.brand.accent }]}
+                        onPress={handleCopyPoolAddress}
+                      >
+                        <Ionicons
+                          name={poolCopied ? 'checkmark' : 'copy'}
+                          size={16}
+                          color={colors.background.primary}
+                        />
+                      </TouchableOpacity>
+                    </View>
+
+                    <View style={[styles.addressBox, { backgroundColor: colors.background.tertiary }]}>
+                      <Text style={[styles.poolAddress, { color: colors.text.primary }]} selectable>
+                        {generatedPool.address}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* Member Address Card */}
+                  <View style={[styles.poolAddressCard, { backgroundColor: colors.background.card, marginTop: spacing.md }]}>
+                    <View style={styles.poolAddressHeader}>
+                      <View>
+                        <Text style={[styles.poolAddressLabel, { color: colors.text.secondary }]}>Member Address</Text>
+                        <Text style={[styles.poolAddressType, { color: colors.brand.secondary }]}>
+                          👤 Creator
+                        </Text>
+                      </View>
+                      <TouchableOpacity
+                        style={[styles.copyButton, { backgroundColor: memberCopied ? colors.brand.success : colors.brand.secondary }]}
+                        onPress={handleCopyMemberAddress}
+                      >
+                        <Ionicons
+                          name={memberCopied ? 'checkmark' : 'copy'}
+                          size={16}
+                          color={colors.background.primary}
+                        />
+                      </TouchableOpacity>
+                    </View>
+
+                    <View style={[styles.addressBox, { backgroundColor: colors.background.tertiary }]}>
+                      <Text style={[styles.poolAddress, { color: colors.text.primary }]} selectable>
+                        {generatedPool.memberAddress}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* Pool Metadata */}
+                  <View style={styles.poolMeta}>
+                    <View style={styles.metaItem}>
+                      <Text style={[styles.metaLabel, { color: colors.text.secondary }]}>Type</Text>
+                      <Text style={[styles.metaValue, { color: colors.text.primary }]}>
+                        {generatedPool.type.charAt(0).toUpperCase() + generatedPool.type.slice(1)}
+                      </Text>
+                    </View>
+                    <View style={styles.metaItem}>
+                      <Text style={[styles.metaLabel, { color: colors.text.secondary }]}>Status</Text>
+                      <Text style={[styles.metaValue, { color: colors.brand.success }]}>
+                        {generatedPool.status}
+                      </Text>
+                    </View>
+                    <View style={styles.metaItem}>
+                      <Text style={[styles.metaLabel, { color: colors.text.secondary }]}>Created</Text>
+                      <Text style={[styles.metaValue, { color: colors.text.primary }]}>
+                        {new Date(generatedPool.createdAt).toLocaleDateString()}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+              )}
+
+              {/* Divider */}
+              <View style={styles.divider} />
+
+              {/* How to Use Instructions */}
+              <View style={styles.instructionsSection}>
+                <Text style={styles.modalSectionTitle}>📋 How to Use Your Addresses</Text>
+                <Text style={styles.modalDescription}>
+                  Follow these steps to use your pool and member addresses in Streaming Payments:
+                </Text>
+
+                <View style={styles.instructionStep}>
+                  <View style={[styles.stepNumber, { backgroundColor: colors.brand.accent }]}>
+                    <Text style={styles.stepNumberText}>1</Text>
+                  </View>
+                  <View style={styles.stepContent}>
+                    <Text style={[styles.stepTitle, { color: colors.text.primary }]}>Copy Addresses</Text>
+                    <Text style={[styles.stepDescription, { color: colors.text.secondary }]}>
+                      Use the copy buttons above to copy both addresses to clipboard
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={styles.instructionStep}>
+                  <View style={[styles.stepNumber, { backgroundColor: colors.brand.accent }]}>
+                    <Text style={styles.stepNumberText}>2</Text>
+                  </View>
+                  <View style={styles.stepContent}>
+                    <Text style={[styles.stepTitle, { color: colors.text.primary }]}>Go to Streaming Payments</Text>
+                    <Text style={[styles.stepDescription, { color: colors.text.secondary }]}>
+                      Navigate to Support Screen → Streaming Payments
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={styles.instructionStep}>
+                  <View style={[styles.stepNumber, { backgroundColor: colors.brand.accent }]}>
+                    <Text style={styles.stepNumberText}>3</Text>
+                  </View>
+                  <View style={styles.stepContent}>
+                    <Text style={[styles.stepTitle, { color: colors.text.primary }]}>Paste Pool Address</Text>
+                    <Text style={[styles.stepDescription, { color: colors.text.secondary }]}>
+                      Paste the pool address into the Pool Address field
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={styles.instructionStep}>
+                  <View style={[styles.stepNumber, { backgroundColor: colors.brand.accent }]}>
+                    <Text style={styles.stepNumberText}>4</Text>
+                  </View>
+                  <View style={styles.stepContent}>
+                    <Text style={[styles.stepTitle, { color: colors.text.primary }]}>Connect to Pool</Text>
+                    <Text style={[styles.stepDescription, { color: colors.text.secondary }]}>
+                      Click "Connect to Pool" to activate streaming payments
+                    </Text>
+                  </View>
+                </View>
+
+                {/* Address Info Card */}
+                <View style={[styles.infoCard, { backgroundColor: colors.brand.accent + '15' }]}>
+                  <View style={{ flexDirection: 'row', marginBottom: spacing.sm }}>
+                    <Text style={{ fontSize: 20, marginRight: spacing.sm }}>🏊</Text>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.infoCardTitle, { color: colors.text.primary }]}>Pool Address</Text>
+                      <Text style={[styles.infoCardText, { color: colors.text.secondary }]}>
+                        Unique identifier for your streaming pool
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+
+                <View style={[styles.infoCard, { backgroundColor: colors.brand.secondary + '15' }]}>
+                  <View style={{ flexDirection: 'row' }}>
+                    <Text style={{ fontSize: 20, marginRight: spacing.sm }}>👤</Text>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.infoCardTitle, { color: colors.text.primary }]}>Member Address</Text>
+                      <Text style={[styles.infoCardText, { color: colors.text.secondary }]}>
+                        Identifies you as the creator/pool manager
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+              </View>
+
+              {/* Divider */}
+              <View style={styles.divider} />
+
               {/* BEZY Burn/Airdrop Section */}
               <View style={styles.burnAirdropSection}>
                 <Text style={styles.modalSectionTitle}>🔥 BEZY Burn → Solana Airdrop</Text>
@@ -559,31 +768,31 @@ export const BezyScreen: React.FC<BezyScreenProps> = ({ navigation }) => {
               {/* Divider */}
               <View style={styles.divider} />
 
-              {/* Original Farcaster Token Launch Section */}
+              {/* Launch Pools on SoundMoney Section */}
               <View style={styles.farcasterSection}>
-                <Text style={styles.modalSectionTitle}>Launch tokens on SoundMoney</Text>
+                <Text style={styles.modalSectionTitle}>Launch Pools on SoundMoney</Text>
                 <Text style={styles.modalDescription}>
-                  Create a token on SoundMoney with your token details.
+                  Create a Pool on SoundMoney with your Pool Address and Member Address.
                 </Text>
 
-                <Text style={styles.modalSectionTitle}>Required Token Details</Text>
+                <Text style={styles.modalSectionTitle}>Your Pool Information</Text>
                 <View style={styles.modalList}>
-                  <Text style={styles.modalListItem}>• Token Name (e.g. "BEZY")</Text>
-                  <Text style={styles.modalListItem}>• Token Symbol (e.g. "BZY")</Text>
-                  <Text style={styles.modalListItem}>• Token Image/Icon (e.g. PNG)</Text>
-                  <Text style={styles.modalListItem}>• Monthly SoundMoney fee</Text>
+                  <Text style={styles.modalListItem}>• Pool Address (copied above)</Text>
+                  <Text style={styles.modalListItem}>• Member Address (copied above)</Text>
+                  <Text style={styles.modalListItem}>• Pool Type (Streaming, Staking, or Liquidity)</Text>
+                  <Text style={styles.modalListItem}>• Token Program (SPL Token or Token-2022)</Text>
                 </View>
 
                 <Text style={styles.modalSectionTitle}>What Happens Next</Text>
                 <Text style={styles.modalDescription}>
-                  Once you cast, the SoundMoney AI will process your request and deploy your token. You'll receive a reply from your cast with deployment details.
+                  Use your Pool Address in the Streaming Payments section to connect and start streaming payments. Your Member Address identifies you as the pool creator and manager.
                 </Text>
               </View>
             </ScrollView>
 
             {/* Modal Action Button */}
             <TouchableOpacity style={styles.modalActionButton} onPress={handleLaunchComplete}>
-              <Text style={styles.modalActionText}>Launch Token on SoundMoney</Text>
+              <Text style={styles.modalActionText}>Launch Pool on SoundMoney</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -991,7 +1200,7 @@ const styles = StyleSheet.create({
   },
   modalBody: {
     padding: spacing.xl,
-    maxHeight: 300,
+    maxHeight: 400,
   },
   modalSectionTitle: {
     ...typography.body,
@@ -1026,6 +1235,113 @@ const styles = StyleSheet.create({
     ...typography.body,
     color: colors.background.primary,
     fontWeight: '700',
+  },
+  poolAddressSection: {
+    marginBottom: spacing.lg,
+  },
+  poolAddressCard: {
+    borderRadius: 12,
+    padding: spacing.lg,
+    marginBottom: spacing.md,
+  },
+  poolAddressHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: spacing.md,
+  },
+  poolAddressLabel: {
+    ...typography.caption,
+    fontWeight: '600',
+    marginBottom: spacing.xs,
+  },
+  poolAddressType: {
+    ...typography.body,
+    fontWeight: '700',
+  },
+  copyButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addressBox: {
+    borderRadius: 8,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+  },
+  poolAddress: {
+    ...typography.body,
+    fontFamily: 'monospace',
+    fontWeight: '600',
+    fontSize: 12,
+  },
+  poolMeta: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    borderTopWidth: 1,
+    borderTopColor: colors.border.primary,
+    paddingTop: spacing.md,
+  },
+  metaItem: {
+    alignItems: 'center',
+  },
+  metaLabel: {
+    ...typography.caption,
+    marginBottom: spacing.xs,
+  },
+  metaValue: {
+    ...typography.body,
+    fontWeight: '600',
+  },
+  // Instructions Section Styles
+  instructionsSection: {
+    marginBottom: spacing.lg,
+  },
+  instructionStep: {
+    flexDirection: 'row',
+    marginBottom: spacing.lg,
+    alignItems: 'flex-start',
+  },
+  stepNumber: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: spacing.md,
+    marginTop: spacing.xs,
+  },
+  stepNumberText: {
+    ...typography.body,
+    color: colors.background.primary,
+    fontWeight: '700',
+  },
+  stepContent: {
+    flex: 1,
+  },
+  stepTitle: {
+    ...typography.body,
+    fontWeight: '600',
+    marginBottom: spacing.xs,
+  },
+  stepDescription: {
+    ...typography.caption,
+    lineHeight: 20,
+  },
+  infoCard: {
+    padding: spacing.md,
+    borderRadius: 8,
+    marginBottom: spacing.md,
+  },
+  infoCardTitle: {
+    ...typography.body,
+    fontWeight: '600',
+    marginBottom: spacing.xs,
+  },
+  infoCardText: {
+    ...typography.caption,
   },
   // Buy Bezy Modal Styles
   buyBezyModalOverlay: {

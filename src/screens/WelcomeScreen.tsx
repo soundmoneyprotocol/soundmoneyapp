@@ -39,19 +39,19 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onGetStarted }) =>
 
           <View style={styles.features}>
             <FeatureItem
-              icon="📊"
-              title="Analytics"
-              description="Track your music performance"
+              icon="💎"
+              title="Streaming Tokens"
+              description="Tokenize your Streams per second"
             />
             <FeatureItem
-              icon="👥"
-              title="Audience"
-              description="Connect with your fans"
+              icon="🌊"
+              title="Streaming Pools"
+              description="Streaming Token Pools for your Sounds"
             />
             <FeatureItem
-              icon="🏦"
-              title="Vault"
-              description="Secure your earnings"
+              icon="💰"
+              title="Streaming Payments"
+              description="earn more per second w/ $BZY"
             />
           </View>
 
@@ -100,13 +100,13 @@ const styles = StyleSheet.create({
   content: {
     flex: 1,
     paddingHorizontal: 24,
-    paddingTop: 40,
-    paddingBottom: 40,
+    paddingTop: 16,
+    paddingBottom: 24,
     justifyContent: 'space-between',
   },
   header: {
     alignItems: 'center',
-    marginTop: 40,
+    marginTop: 8,
   },
   title: {
     ...typography.heading,
@@ -126,30 +126,30 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
-    marginVertical: 40,
+    marginVertical: 16,
   },
   musicIcon: {
-    fontSize: 80,
+    fontSize: 60,
     marginRight: 20,
   },
   moneyIcon: {
-    fontSize: 80,
+    fontSize: 60,
     marginLeft: 20,
   },
   features: {
-    gap: 20,
+    gap: 12,
   },
   featureItem: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    padding: 16,
+    padding: 12,
     borderRadius: 12,
     backdropFilter: 'blur(10px)',
   },
   featureIcon: {
-    fontSize: 24,
-    marginRight: 16,
+    fontSize: 20,
+    marginRight: 12,
   },
   featureContent: {
     flex: 1,
@@ -158,28 +158,30 @@ const styles = StyleSheet.create({
     ...typography.subheading,
     color: colors.text.inverse,
     fontWeight: '600',
-    marginBottom: 4,
+    marginBottom: 2,
+    fontSize: 14,
   },
   featureDescription: {
     ...typography.body,
     color: colors.text.inverse,
     opacity: 0.8,
+    fontSize: 12,
   },
   actions: {
     alignItems: 'center',
-    gap: 16,
+    gap: 12,
   },
   getStartedButton: {
     backgroundColor: colors.text.inverse,
     paddingHorizontal: 40,
-    paddingVertical: 16,
+    paddingVertical: 14,
     borderRadius: 12,
     width: '100%',
   },
   getStartedButtonText: {
     color: colors.brand.primary,
     fontWeight: '600',
-    fontSize: 18,
+    fontSize: 16,
   },
   termsText: {
     ...typography.small,
@@ -187,5 +189,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     opacity: 0.7,
     paddingHorizontal: 20,
+    fontSize: 11,
   },
 });

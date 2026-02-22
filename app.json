@@ -5,7 +5,7 @@
     "scheme": "soundmoneyapp",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/soundmoneylogo.png",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "splash": {
@@ -13,20 +13,50 @@
       "resizeMode": "contain",
       "backgroundColor": "#ffffff"
     },
+    "plugins": [
+      [
+        "expo-web-browser",
+        {
+          "nativeRedirectAndroidScheme": "soundmoneyapp"
+        }
+      ]
+    ],
+    "deepLinking": {
+      "scheme": "soundmoneyapp",
+      "prefixes": [
+        "soundmoneyapp://",
+        "exp://soundmoney.io",
+        "https://soundmoney.io"
+      ],
+      "config": {
+        "screens": {
+          "auth": "auth/:type",
+          "Auth": {
+            "screens": {
+              "audius": "auth/audius",
+              "soundmoney": "auth/soundmoney"
+            }
+          }
+        }
+      }
+    },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.soundmoney.app"
+      "bundleIdentifier": "com.soundmoney.app",
+      "scheme": "soundmoneyapp"
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
+        "foregroundImage": "./assets/soundmoneylogo.png",
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "scheme": "soundmoneyapp",
+      "package": "com.soundmoney.app"
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/soundmoneylogo.png"
     }
   }
 }

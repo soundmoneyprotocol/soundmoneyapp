@@ -28,7 +28,6 @@ class AudioService {
   private sound: Audio.Sound | null = null;
   private statusCallbacks: ((status: PlaybackStatus) => void)[] = [];
   private currentTrack: AudioTrack | null = null;
-  private audioModeInitialized = false;
 
   constructor() {
     this.initializeAudioMode();
@@ -42,7 +41,6 @@ class AudioService {
         shouldDuckAndroid: true,
         staysActiveInBackground: true,
       });
-      this.audioModeInitialized = true;
       console.log('✅ Audio mode initialized');
     } catch (error) {
       console.error('❌ Failed to initialize audio mode:', error);
@@ -117,6 +115,7 @@ class AudioService {
       await sound.loadAsync({ uri: track.url });
       this.sound = sound;
 
+      const loadedStatus = await sound.getStatusAsync();
       console.log(`✅ Track loaded: ${track.title}`);
 
       // Play immediately
@@ -125,7 +124,7 @@ class AudioService {
         isLoaded: true,
         isPlaying: true,
         isBuffering: false,
-        durationMillis: sound.getStatus().isLoaded ? sound.getStatus().durationMillis : undefined,
+        durationMillis: loadedStatus.isLoaded ? loadedStatus.durationMillis : undefined,
         positionMillis: 0,
       });
 

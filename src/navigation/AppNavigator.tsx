@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Text } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createStackNavigator } from '@react-navigation/stack';
+import { useNavigation } from '@react-navigation/native';
 import { colors, typography } from '../theme/colors';
 import { SubscribeScreen } from '../screens/SubscribeScreen';
 import { NewCoinScreen } from '../screens/NewCoinScreen';
@@ -24,6 +25,7 @@ import { FeaturedArtistsScreen } from '../screens/FeaturedArtistsScreen';
 import { CommunityScreen } from '../screens/CommunityScreen';
 import { ContentCommunityGuidelinesScreen } from '../screens/ContentCommunityGuidelinesScreen';
 import { TechnicalSupportScreen } from '../screens/TechnicalSupportScreen';
+import { FeedScreen } from '../screens/FeedScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createStackNavigator();
@@ -42,6 +44,7 @@ const AccountStack = () => {
       <Stack.Screen name="CreatorProgram" component={CreatorProgramScreen} />
       <Stack.Screen name="FeaturedArtists" component={FeaturedArtistsScreen} />
       <Stack.Screen name="Community" component={CommunityScreen} />
+      <Stack.Screen name="Feed" component={FeedScreen} />
     </Stack.Navigator>
   );
 };
@@ -60,64 +63,88 @@ const SupportStack = () => {
   );
 };
 
-export const AppNavigator = () => {
+const AppNavigatorContent = () => {
+  const navigation = useNavigation<any>();
+
+  useEffect(() => {
+    // Auto-navigate to Account tab after OAuth
+    const timer = setTimeout(() => {
+      console.log('✅ Auto-navigating to Account after OAuth');
+      navigation.navigate('Account');
+
+      // Then navigate to DarkProfile (Profiles)
+      setTimeout(() => {
+        console.log('✅ Auto-navigating to Profiles');
+        navigation.navigate('Account', {
+          screen: 'DarkProfile',
+        });
+      }, 500);
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [navigation]);
+
   return (
     <Tab.Navigator
-        screenOptions={{
-          headerShown: false,
-          tabBarStyle: {
-            backgroundColor: colors.background.card,
-            borderTopColor: colors.border.primary,
-            paddingBottom: 8,
-            paddingTop: 8,
-            height: 70,
-          },
-          tabBarActiveTintColor: colors.brand.accent,
-          tabBarInactiveTintColor: colors.text.secondary,
-          tabBarLabelStyle: {
-            ...typography.small,
-            fontWeight: '600',
-          },
+      screenOptions={{
+        headerShown: false,
+        tabBarStyle: {
+          backgroundColor: colors.background.card,
+          borderTopColor: colors.border.primary,
+          paddingBottom: 8,
+          paddingTop: 8,
+          height: 70,
+        },
+        tabBarActiveTintColor: colors.brand.accent,
+        tabBarInactiveTintColor: colors.text.secondary,
+        tabBarLabelStyle: {
+          ...typography.small,
+          fontWeight: '600',
+        },
+      }}
+    >
+      <Tab.Screen
+        name="Seasons"
+        component={SubscribeScreen}
+        options={{
+          tabBarIcon: ({ color }) => (
+            <TabIcon emoji="⭐" color={color} />
+          ),
         }}
-      >
-        <Tab.Screen
-          name="Seasons"
-          component={SubscribeScreen}
-          options={{
-            tabBarIcon: ({ color }) => (
-              <TabIcon emoji="⭐" color={color} />
-            ),
-          }}
-        />
-        <Tab.Screen
-          name="Bezy"
-          component={BezyScreen}
-          options={{
-            tabBarIcon: ({ color }) => (
-              <TabIcon emoji="₿" color={color} />
-            ),
-          }}
-        />
-        <Tab.Screen
-          name="Support"
-          component={SupportStack}
-          options={{
-            tabBarIcon: ({ color }) => (
-              <TabIcon emoji="🛟" color={color} />
-            ),
-          }}
-        />
-        <Tab.Screen
-          name="Account"
-          component={AccountStack}
-          options={{
-            tabBarIcon: ({ color }) => (
-              <TabIcon emoji="👤" color={color} />
-            ),
-          }}
-        />
-      </Tab.Navigator>
+      />
+      <Tab.Screen
+        name="Bezy"
+        component={BezyScreen}
+        options={{
+          tabBarIcon: ({ color }) => (
+            <TabIcon emoji="₿" color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="Support"
+        component={SupportStack}
+        options={{
+          tabBarIcon: ({ color }) => (
+            <TabIcon emoji="🛟" color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="Account"
+        component={AccountStack}
+        options={{
+          tabBarIcon: ({ color }) => (
+            <TabIcon emoji="👤" color={color} />
+          ),
+        }}
+      />
+    </Tab.Navigator>
   );
+};
+
+export const AppNavigator = () => {
+  return <AppNavigatorContent />;
 };
 
 interface TabIconProps {

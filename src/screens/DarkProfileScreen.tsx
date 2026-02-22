@@ -19,6 +19,7 @@ import { FeedModal } from '../components/FeedModal';
 import { MyProfileModal } from '../components/MyProfileModal';
 import { ChatModal } from '../components/ChatModal';
 import { WalletConnectionModal } from '../components/WalletConnectionModal';
+import { SoundMoneyProfileCreationModal } from '../components/SoundMoneyProfileCreationModal';
 
 interface DarkProfileScreenProps {
   navigation: any;
@@ -42,6 +43,7 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
   const [myProfileModalVisible, setMyProfileModalVisible] = useState(false);
   const [chatModalVisible, setChatModalVisible] = useState(false);
   const [walletModalVisible, setWalletModalVisible] = useState(false);
+  const [profileCreationModalVisible, setProfileCreationModalVisible] = useState(false);
 
   const handleBack = () => {
     navigation.goBack();
@@ -64,6 +66,12 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
       title: 'Dashboard',
       icon: 'grid-outline',
       action: () => navigation.navigate('Dashboard'),
+    },
+    {
+      id: 'createprofile',
+      title: 'Create Your Profile',
+      icon: 'create-outline',
+      action: () => setProfileCreationModalVisible(true),
     },
     {
       id: 'playlists',
@@ -250,6 +258,14 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
         onClose={() => setWalletModalVisible(false)}
       />
 
+      {/* SoundMoney Profile Creation Modal */}
+      <SoundMoneyProfileCreationModal
+        visible={profileCreationModalVisible}
+        onClose={() => setProfileCreationModalVisible(false)}
+        onComplete={() => {
+          console.log('Profile creation completed');
+        }}
+      />
     </SafeAreaView>
   );
 };
