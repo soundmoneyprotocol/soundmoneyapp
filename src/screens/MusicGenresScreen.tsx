@@ -241,7 +241,6 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
       console.log(`🎵 Starting playback and payment stream for track: ${track.title}`);
       console.log(`💰 Flow rate: ${track.streamPrice} BZY/second to ${track.artist}`);
 
-      setIsAudioPaused(false);
       setPaymentStream({
         isActive: true,
         flowRate: track.streamPrice,
