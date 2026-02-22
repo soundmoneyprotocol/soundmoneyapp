@@ -264,7 +264,11 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
         onClose={() => setProfileCreationModalVisible(false)}
         navigation={navigation}
         onComplete={() => {
-          console.log('Profile creation completed');
+          console.log('✅ Profile creation completed - automatically opening MyProfile');
+          // After profile is created and modal closes, automatically open MyProfile modal
+          setTimeout(() => {
+            setMyProfileModalVisible(true);
+          }, 300);
         }}
       />
     </SafeAreaView>
@@ -337,25 +341,24 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   userName: {
-    color: colors.text.primary,
-    fontSize: 16,
+    ...typography.body,
     fontWeight: '600',
+    color: colors.text.primary,
   },
   userToggle: {
-    padding: spacing.xs,
+    padding: spacing.sm,
   },
   menuContainer: {
     paddingHorizontal: spacing.lg,
+    gap: spacing.sm,
   },
   menuItem: {
     flexDirection: 'row',
     alignItems: 'center',
+    paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: '#2a2a2a',
-  },
-  dangerousMenuItem: {
-    borderBottomColor: 'transparent',
+    borderRadius: 8,
+    backgroundColor: colors.background.card,
   },
   menuItemIcon: {
     width: 24,
@@ -363,38 +366,46 @@ const styles = StyleSheet.create({
     marginRight: spacing.md,
   },
   menuItemText: {
+    ...typography.body,
+    fontWeight: '600',
     color: colors.text.primary,
-    fontSize: 16,
-    fontWeight: '400',
+    flex: 1,
+  },
+  dangerousMenuItem: {
+    backgroundColor: colors.error + '15',
   },
   dangerousMenuText: {
     color: colors.error,
   },
   walletSection: {
-    marginTop: spacing.xl,
     paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.xl,
+    paddingVertical: spacing.lg,
+    marginTop: spacing.lg,
+    borderTopWidth: 1,
+    borderTopColor: '#2a2a2a',
   },
   walletItem: {
     flexDirection: 'row',
     alignItems: 'center',
+    paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
+    backgroundColor: colors.background.card,
+    borderRadius: 8,
   },
   walletIcon: {
     marginRight: spacing.md,
   },
   walletIconCircle: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: colors.brand.yellow,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.brand.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   walletIconText: {
-    color: colors.background.primary,
-    fontSize: 10,
-    fontWeight: '700',
+    fontSize: 16,
+    color: colors.brand.accent,
   },
   walletInfo: {
     flex: 1,
@@ -403,8 +414,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   walletAddress: {
+    ...typography.body,
+    fontWeight: '500',
     color: colors.text.primary,
-    fontSize: 14,
-    fontFamily: 'monospace',
   },
 });

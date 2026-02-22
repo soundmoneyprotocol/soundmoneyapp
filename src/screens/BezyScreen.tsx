@@ -117,8 +117,39 @@ export const BezyScreen: React.FC<BezyScreenProps> = ({ navigation, route }) => 
   };
 
   const handleLaunchComplete = () => {
-    setShowLaunchModal(false);
-    setShowNewCoinScreen(true);
+    // If in guided mode, navigate back to StreamingPayments instead of NewCoinScreen
+    if (isGuidedMode) {
+      console.log('✅ Guided mode complete - navigating back to StreamingPayments');
+      setShowLaunchModal(false);
+      
+      // Navigate back to StreamingPayments with the appropriate address
+      const addressType = route?.params?.addressType;
+      if (generatedPool) {
+        if (addressType === 'pool') {
+          navigation?.navigate('Support', {
+            screen: 'StreamingPayments',
+            params: {
+              poolAddressFromBezy: generatedPool.address,
+            },
+          });
+        } else if (addressType === 'member') {
+          navigation?.navigate('Support', {
+            screen: 'StreamingPayments',
+            params: {
+              memberAddressFromBezy: generatedPool.memberAddress,
+            },
+          });
+        } else {
+          navigation?.navigate('Support', {
+            screen: 'StreamingPayments',
+          });
+        }
+      }
+    } else {
+      // Not in guided mode, show NewCoinScreen as normal
+      setShowLaunchModal(false);
+      setShowNewCoinScreen(true);
+    }
   };
 
   const handleCloseModal = () => {
