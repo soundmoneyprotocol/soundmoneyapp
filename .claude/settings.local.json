@@ -70,7 +70,10 @@
       "Bash(cat:*)",
       "Bash(gh pr:*)",
       "Bash(gh auth:*)",
-      "Bash(echo === MusicGenresScreen changes ===:*)"
+      "Bash(echo === MusicGenresScreen changes ===:*)",
+      "Bash(node:*)",
+      "Bash(gh repo:*)",
+      "Bash(cd:*)"
     ],
     "deny": [],
     "ask": []
