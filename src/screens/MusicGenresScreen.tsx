@@ -74,7 +74,6 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
   const [searchModalVisible, setSearchModalVisible] = useState(false);
   const [audiusTracks, setAudiusTracks] = useState<Track[]>([]);
   const [loadingAudius, setLoadingAudius] = useState(false);
-  const [isAudioPaused, setIsAudioPaused] = useState(false);
   const [paymentStream, setPaymentStream] = useState<PaymentStream>({
     isActive: false,
     flowRate: '0',
@@ -278,22 +277,6 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
     }
   };
 
-  const handlePauseAudio = async () => {
-    try {
-      if (isAudioPaused) {
-        console.log('▶️ Resuming audio playback');
-        await resumePlayback();
-        setIsAudioPaused(false);
-      } else {
-        console.log('⏸️ Pausing audio playback');
-        await pausePlayback();
-        setIsAudioPaused(true);
-      }
-    } catch (error) {
-      console.error('Failed to pause/resume audio:', error);
-    }
-  };
-
   const stopPaymentStream = async () => {
     try {
       // Stop audio playback
@@ -333,8 +316,6 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
         if (currentTrack) {
           setCurrentTrack({ ...currentTrack, isPlaying: false });
         }
-
-        setIsAudioPaused(false);
 
         // Navigate to Dashboard in Account section after stopping stream
         console.log('📊 Navigating to Dashboard to view earnings...');
@@ -481,10 +462,10 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
         {isCurrentTrack && paymentStream.isActive ? (
           <TouchableOpacity
             style={styles.playButton}
-            onPress={handlePauseAudio}
+            onPress={stopPaymentStream}
           >
             <Ionicons
-              name={isAudioPaused ? 'play' : 'pause'}
+              name="pause"
               size={24}
               color={colors.brand.accent}
             />
