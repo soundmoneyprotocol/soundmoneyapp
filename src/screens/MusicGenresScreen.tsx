@@ -405,18 +405,17 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
     const isCurrentTrack = currentTrack?.id === item.id;
     const isPlaying_ = isCurrentTrack && paymentStream.isActive;
 
-    const glowOpacity = glowAnimation.interpolate({
+    const glowBorderColor = glowAnimation.interpolate({
       inputRange: [0, 1],
-      outputRange: [0, 0.8],
+      outputRange: [`${colors.brand.accent}00`, colors.brand.accent],
     });
 
     return (
       <Animated.View
         style={[
-          styles.glowContainer,
+          styles.trackGlowWrapper,
           {
-            shadowOpacity: glowOpacity,
-            shadowColor: colors.brand.accent,
+            borderColor: glowBorderColor,
           },
         ]}
       >
@@ -426,96 +425,96 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
             { backgroundColor: colors.background.card },
             isCurrentTrack && styles.activeTrack
           ]}
-        onPress={() => isPlaying_
-          ? stopPaymentStream()
-          : startPaymentStream(item)
-        }
-      >
-        {typeof item.coverArt === 'string' && item.coverArt.startsWith('http') ? (
-          <Image
-            source={{ uri: item.coverArt }}
-            style={styles.trackCoverImage}
-            onError={() => {
-              // Fallback to emoji if image fails to load
-            }}
-          />
-        ) : (
-          <View style={styles.trackCover}>
-            <Text style={styles.trackCoverEmoji}>{item.coverArt}</Text>
-          </View>
-        )}
+          onPress={() => isPlaying_
+            ? stopPaymentStream()
+            : startPaymentStream(item)
+          }
+        >
+          {typeof item.coverArt === 'string' && item.coverArt.startsWith('http') ? (
+            <Image
+              source={{ uri: item.coverArt }}
+              style={styles.trackCoverImage}
+              onError={() => {
+                // Fallback to emoji if image fails to load
+              }}
+            />
+          ) : (
+            <View style={styles.trackCover}>
+              <Text style={styles.trackCoverEmoji}>{item.coverArt}</Text>
+            </View>
+          )}
 
-        {isPlaying_ && (
-          <View style={styles.playingIndicator}>
-            <View style={[styles.playingDot, { backgroundColor: colors.brand.accent }]} />
-            <View style={[styles.playingDot, { backgroundColor: colors.brand.accent }]} />
-            <View style={[styles.playingDot, { backgroundColor: colors.brand.accent }]} />
-          </View>
-        )}
+          {isPlaying_ && (
+            <View style={styles.playingIndicator}>
+              <View style={[styles.playingDot, { backgroundColor: colors.brand.accent }]} />
+              <View style={[styles.playingDot, { backgroundColor: colors.brand.accent }]} />
+              <View style={[styles.playingDot, { backgroundColor: colors.brand.accent }]} />
+            </View>
+          )}
 
-        <View style={styles.trackInfo}>
-          <Text style={[styles.trackTitle, { color: colors.text.primary }]} numberOfLines={1}>
-            {item.title}
-          </Text>
-          <Text style={[styles.trackArtist, { color: colors.text.secondary }]} numberOfLines={1}>
-            {item.artist}
-          </Text>
-          <View style={styles.trackMeta}>
-            <Text style={[styles.trackDuration, { color: colors.text.secondary }]}>
-              {item.duration}
+          <View style={styles.trackInfo}>
+            <Text style={[styles.trackTitle, { color: colors.text.primary }]} numberOfLines={1}>
+              {item.title}
             </Text>
-            <Text style={[styles.streamPrice, { color: colors.brand.accent }]}>
-              {item.streamPrice} BZY/sec
+            <Text style={[styles.trackArtist, { color: colors.text.secondary }]} numberOfLines={1}>
+              {item.artist}
             </Text>
-            {item.playCount && item.playCount > 0 && (
-              <Text style={[styles.playCount, { color: colors.text.secondary }]}>
-                • {item.playCount.toLocaleString()} plays
+            <View style={styles.trackMeta}>
+              <Text style={[styles.trackDuration, { color: colors.text.secondary }]}>
+                {item.duration}
               </Text>
+              <Text style={[styles.streamPrice, { color: colors.brand.accent }]}>
+                {item.streamPrice} BZY/sec
+              </Text>
+              {item.playCount && item.playCount > 0 && (
+                <Text style={[styles.playCount, { color: colors.text.secondary }]}>
+                  • {item.playCount.toLocaleString()} plays
+                </Text>
+              )}
+            </View>
+
+            {/* Audio Progress Bar */}
+            {isCurrentTrack && currentDuration && currentDuration > 0 && (
+              <View style={styles.progressContainer}>
+                <View style={styles.progressBar}>
+                  <View
+                    style={[
+                      styles.progressFill,
+                      {
+                        backgroundColor: colors.brand.accent,
+                        width: `${getProgress()}%`,
+                      },
+                    ]}
+                  />
+                </View>
+                <Text style={[styles.progressTime, { color: colors.text.secondary }]}>
+                  {formatTime(currentPosition)} / {formatTime(currentDuration)}
+                </Text>
+              </View>
             )}
           </View>
 
-          {/* Audio Progress Bar */}
-          {isCurrentTrack && currentDuration && currentDuration > 0 && (
-            <View style={styles.progressContainer}>
-              <View style={styles.progressBar}>
-                <View
-                  style={[
-                    styles.progressFill,
-                    {
-                      backgroundColor: colors.brand.accent,
-                      width: `${getProgress()}%`,
-                    },
-                  ]}
-                />
-              </View>
-              <Text style={[styles.progressTime, { color: colors.text.secondary }]}>
-                {formatTime(currentPosition)} / {formatTime(currentDuration)}
-              </Text>
-            </View>
+          {isCurrentTrack && paymentStream.isActive ? (
+            <TouchableOpacity
+              style={styles.playButton}
+              onPress={stopPaymentStream}
+            >
+              <Ionicons
+                name="pause"
+                size={24}
+                color={colors.brand.accent}
+              />
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity style={styles.playButton}>
+              <Ionicons
+                name="play"
+                size={24}
+                color={colors.brand.accent}
+              />
+            </TouchableOpacity>
           )}
-        </View>
-
-        {isCurrentTrack && paymentStream.isActive ? (
-          <TouchableOpacity
-            style={styles.playButton}
-            onPress={stopPaymentStream}
-          >
-            <Ionicons
-              name="pause"
-              size={24}
-              color={colors.brand.accent}
-            />
-          </TouchableOpacity>
-        ) : (
-          <TouchableOpacity style={styles.playButton}>
-            <Ionicons
-              name="play"
-              size={24}
-              color={colors.brand.accent}
-            />
-          </TouchableOpacity>
-        )}
-      </TouchableOpacity>
+        </TouchableOpacity>
       </Animated.View>
     );
   };
@@ -773,17 +772,15 @@ const styles = StyleSheet.create({
     ...typography.body,
     marginTop: spacing.md,
   },
-  glowContainer: {
-    shadowOffset: { width: 0, height: 0 },
-    shadowRadius: 8,
-    elevation: 5,
+  trackGlowWrapper: {
+    borderRadius: 12,
+    borderWidth: 2,
   },
   trackItem: {
     flexDirection: 'row',
     alignItems: 'center',
     padding: spacing.md,
     borderRadius: 12,
-    marginBottom: spacing.xs,
   },
   activeTrack: {
     borderWidth: 2,
