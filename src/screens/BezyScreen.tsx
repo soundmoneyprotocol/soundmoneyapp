@@ -281,8 +281,11 @@ export const BezyScreen: React.FC<BezyScreenProps> = ({ navigation, route }) => 
         // If coming from StreamingPayments guided mode, navigate back with pool address
         if (isGuidedMode && route?.params?.addressType === 'pool') {
           console.log('📍 Navigating back to StreamingPayments with pool address');
-          navigation?.navigate('StreamingPayments', {
-            poolAddressFromBezy: generatedPool.address,
+          navigation?.navigate('Support', {
+            screen: 'StreamingPayments',
+            params: {
+              poolAddressFromBezy: generatedPool.address,
+            },
           });
         }
       } catch (error) {
@@ -301,8 +304,11 @@ export const BezyScreen: React.FC<BezyScreenProps> = ({ navigation, route }) => 
         // If coming from StreamingPayments guided mode, navigate back with member address
         if (isGuidedMode && route?.params?.addressType === 'member') {
           console.log('📍 Navigating back to StreamingPayments with member address');
-          navigation?.navigate('StreamingPayments', {
-            memberAddressFromBezy: generatedPool.memberAddress,
+          navigation?.navigate('Support', {
+            screen: 'StreamingPayments',
+            params: {
+              memberAddressFromBezy: generatedPool.memberAddress,
+            },
           });
         }
       } catch (error) {
