@@ -2,7 +2,7 @@
  * Audius OAuth Integration Service
  *
  * Bridges Audius OAuth with app authentication and user profiles
- * Allows users to sign in with Audius and sync profile data
+ * Implements OAuth 2.0 with browser redirect + API Key/Secret token exchange
  */
 
 import { User } from './supabaseAuthService';
@@ -33,13 +33,14 @@ export interface SignUpWithAudiusResult {
 class AudiusOAuthIntegrationService {
   /**
    * Sign up or log in with Audius OAuth
+   * Opens browser, user authenticates, redirects back to app
    */
   async signUpWithAudius(): Promise<SignUpWithAudiusResult> {
     try {
       console.log('🎵 Starting Audius OAuth login...');
 
-      // Initiate OAuth flow
-      const authResult = await audiusAuthService.initiateLogin();
+      // Initiate OAuth flow (opens browser)
+      const authResult = await audiusAuthService.initiateLogin('SoundMoneyApp');
 
       if (!authResult.success || !authResult.user) {
         return {
@@ -52,21 +53,31 @@ class AudiusOAuthIntegrationService {
 
       console.log(`✅ Audius OAuth successful for @${audiusUser.handle}`);
 
-      // Check if user exists in app
-      const existingUser = await this.getOrCreateAudiusUser(audiusUser);
+      // Create or link user in app
+      const appUser = await this.getOrCreateAudiusUser(audiusUser);
 
-      if (!existingUser) {
+      if (!appUser) {
         return {
           success: false,
           error: 'Failed to create user account',
         };
       }
 
-      const profile = await this.getAudiusProfile(audiusUser.userId);
+      const profile: AudiusOAuthProfile = {
+        userId: audiusUser.userId,
+        email: audiusUser.email,
+        name: audiusUser.name,
+        handle: audiusUser.handle,
+        profileImageUrl: audiusUser.profileImageUrl,
+        provider: 'audius',
+        lastSyncedAt: new Date().toISOString(),
+        audiusFollowers: audiusUser.followerCount,
+        audiusTracks: audiusUser.trackCount,
+      };
 
       return {
         success: true,
-        user: existingUser,
+        user: appUser,
         profile,
         token: authResult.token,
       };
@@ -86,15 +97,15 @@ class AudiusOAuthIntegrationService {
     audiusUser: AudiusUser
   ): Promise<User | null> {
     try {
-      // Check if user exists
-      const { data: existingUser, error: fetchError } = await supabase
+      // Check if user already exists by Audius handle
+      const { data: existingUser } = await supabase
         .from('user_profiles')
         .select('*')
         .eq('handle', audiusUser.handle)
         .eq('provider', 'audius')
         .single();
 
-      if (existingUser && !fetchError) {
+      if (existingUser) {
         console.log('✅ Found existing Audius user');
         return {
           id: existingUser.user_id,
@@ -106,19 +117,56 @@ class AudiusOAuthIntegrationService {
         };
       }
 
-      // Create new user
-      console.log('📝 Creating new Audius user account...');
+      // Get current Supabase user
+      const { data: { user: currentUser } } = await supabase.auth.getUser();
 
-      // Use Supabase Auth for user creation
+      if (currentUser) {
+        // User already authenticated - link Audius to existing account
+        console.log('📝 Linking Audius profile to existing account...');
+
+        const { error: updateError } = await supabase
+          .from('user_profiles')
+          .upsert(
+            {
+              user_id: currentUser.id,
+              email: currentUser.email,
+              name: audiusUser.name,
+              handle: audiusUser.handle,
+              avatar_url: audiusUser.profileImageUrl,
+              provider: 'audius',
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: 'user_id' }
+          );
+
+        if (updateError) {
+          console.error('Failed to link Audius profile:', updateError);
+          return null;
+        }
+
+        return {
+          id: currentUser.id,
+          email: currentUser.email || audiusUser.email,
+          name: audiusUser.name,
+          avatar: audiusUser.profileImageUrl,
+          provider: 'audius',
+          createdAt: currentUser.created_at,
+        };
+      }
+
+      // Create new Supabase user with Audius profile
+      console.log('📝 Creating new user from Audius profile...');
+
       const { data: authData, error: authError } = await supabase.auth.signUp({
         email: audiusUser.email || `${audiusUser.handle}@audius.co`,
-        password: this.generateSecurePassword(), // Use strong random password
+        password: this.generateSecurePassword(),
         options: {
           data: {
             name: audiusUser.name,
             handle: audiusUser.handle,
             provider: 'audius',
           },
+          skipEmailConfirmation: true,
         },
       });
 
@@ -127,10 +175,13 @@ class AudiusOAuthIntegrationService {
         return null;
       }
 
+      // Add delay to prevent rate limiting
+      await this.delay(800);
+
       // Create user profile
       const { error: profileError } = await supabase
         .from('user_profiles')
-        .insert([
+        .upsert(
           {
             user_id: authData.user.id,
             email: audiusUser.email || `${audiusUser.handle}@audius.co`,
@@ -139,12 +190,13 @@ class AudiusOAuthIntegrationService {
             avatar_url: audiusUser.profileImageUrl,
             provider: 'audius',
             created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
           },
-        ]);
+          { onConflict: 'user_id' }
+        );
 
       if (profileError) {
-        console.error('Failed to create user profile:', profileError);
-        return null;
+        console.warn('Profile creation warning:', profileError);
       }
 
       console.log('✅ Audius user account created');
@@ -155,7 +207,7 @@ class AudiusOAuthIntegrationService {
         name: audiusUser.name,
         avatar: audiusUser.profileImageUrl,
         provider: 'audius',
-        createdAt: new Date().toISOString(),
+        createdAt: authData.user.created_at,
       };
     } catch (error) {
       console.error('Failed to get or create Audius user:', error);
@@ -204,31 +256,22 @@ class AudiusOAuthIntegrationService {
         return false;
       }
 
-      // Update user profile
       const { error } = await supabase
         .from('user_profiles')
-        .update({
-          name: audiusUser.name,
-          avatar_url: audiusUser.profileImageUrl,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('user_id', userId);
+        .upsert(
+          {
+            user_id: userId,
+            name: audiusUser.name,
+            avatar_url: audiusUser.profileImageUrl,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'user_id' }
+        );
 
       if (error) {
         console.error('Failed to sync profile:', error);
         return false;
       }
-
-      // Store sync metadata
-      await SecureStore.setItemAsync(
-        `audius_profile_sync_${userId}`,
-        JSON.stringify({
-          syncedAt: new Date().toISOString(),
-          audiusHandle: audiusUser.handle,
-          audiusFollowers: audiusUser.followerCount,
-          audiusTracks: audiusUser.trackCount,
-        })
-      );
 
       console.log('✅ Audius profile synced');
       return true;
@@ -245,7 +288,7 @@ class AudiusOAuthIntegrationService {
     try {
       console.log('🔗 Linking Audius account...');
 
-      const authResult = await audiusAuthService.initiateLogin();
+      const authResult = await audiusAuthService.initiateLogin('SoundMoneyApp');
 
       if (!authResult.success || !authResult.user) {
         console.error('Audius OAuth failed:', authResult.error);
@@ -257,12 +300,15 @@ class AudiusOAuthIntegrationService {
       // Update user profile with Audius info
       const { error } = await supabase
         .from('user_profiles')
-        .update({
-          handle: audiusUser.handle,
-          avatar_url: audiusUser.profileImageUrl,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('user_id', userId);
+        .upsert(
+          {
+            user_id: userId,
+            handle: audiusUser.handle,
+            avatar_url: audiusUser.profileImageUrl,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'user_id' }
+        );
 
       if (error) {
         console.error('Failed to link Audius account:', error);
@@ -286,7 +332,6 @@ class AudiusOAuthIntegrationService {
     try {
       console.log('🔓 Unlinking Audius account...');
 
-      // Clear Audius handle and sync metadata
       const { error } = await supabase
         .from('user_profiles')
         .update({
@@ -300,7 +345,6 @@ class AudiusOAuthIntegrationService {
         return false;
       }
 
-      await SecureStore.deleteItemAsync(`audius_profile_sync_${userId}`);
       await audiusAuthService.logout();
 
       console.log('✅ Audius account unlinked');
@@ -316,13 +360,13 @@ class AudiusOAuthIntegrationService {
    */
   async hasLinkedAudius(userId: string): Promise<boolean> {
     try {
-      const { data, error } = await supabase
+      const { data } = await supabase
         .from('user_profiles')
         .select('handle, provider')
         .eq('user_id', userId)
         .single();
 
-      if (error || !data) {
+      if (!data) {
         return false;
       }
 
@@ -375,10 +419,9 @@ class AudiusOAuthIntegrationService {
   }
 
   /**
-   * Generate secure password for Audius OAuth users
+   * Generate secure password for OAuth users
    */
   private generateSecurePassword(): string {
-    // Generate a random 32-character password
     const chars =
       'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*';
     let password = '';
@@ -386,6 +429,13 @@ class AudiusOAuthIntegrationService {
       password += chars.charAt(Math.floor(Math.random() * chars.length));
     }
     return password;
+  }
+
+  /**
+   * Utility: Sleep for specified milliseconds
+   */
+  private delay(ms: number): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, ms));
   }
 }
 

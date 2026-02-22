@@ -5,6 +5,7 @@ import { sessionManagementService } from '../services/sessionManagementService';
 import { audiusOAuthIntegrationService, AudiusOAuthProfile } from '../services/audiusOAuthIntegration';
 import { audiusAuthService } from '../services/audiusAuthService';
 import { soundmoneyOAuthService, SoundMoneyOAuthProfile } from '../services/soundmoneyOAuthService';
+import { supabase } from '../services/supabaseService';
 
 export interface AuthContextType {
   user: User | null;
@@ -15,6 +16,7 @@ export interface AuthContextType {
   signOut: () => Promise<void>;
   updateProfile: (updates: Partial<User>) => Promise<void>;
   error: string | null;
+  clearError: () => void;
   sessionExpiry?: number; // Minutes until session expires
   rememberMe?: boolean;
   setRememberMe?: (remember: boolean) => void;
@@ -36,6 +38,17 @@ interface AuthProviderProps {
   children: ReactNode;
 }
 
+// Generate secure password for OAuth accounts
+const generateSecurePassword = (): string => {
+  const chars =
+    'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*';
+  let password = '';
+  for (let i = 0; i < 32; i++) {
+    password += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return password;
+};
+
 export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -48,19 +61,28 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const appStateRef = React.useRef(AppState.currentState);
 
   useEffect(() => {
-    // Initialize Audius OAuth with Expo-compatible redirect URI
-    // Use exp://localhost for development, or set AUDIUS_REDIRECT_URI in env
+    // Initialize Audius OAuth with API Key/Secret
     try {
-      const redirectUri = process.env.AUDIUS_REDIRECT_URI || 'exp://localhost/auth/audius';
+      const apiKey = process.env.AUDIUS_API_KEY || '';
+      const apiSecret = process.env.AUDIUS_API_SECRET || '';
+      const redirectUri = process.env.AUDIUS_REDIRECT_URI || 'soundmoneyapp://auth/audius';
 
-      audiusAuthService.initialize({
-        clientId: process.env.AUDIUS_CLIENT_ID || '',
-        redirectUri,
-        scope: ['profile:read', 'profile:write'],
-        environment: (process.env.AUDIUS_ENVIRONMENT || 'production') as 'production' | 'staging',
-      });
+      if (apiKey && apiSecret && apiKey !== 'your_audius_api_key_here' && apiSecret !== 'your_audius_api_secret_here') {
+        audiusAuthService.initialize({
+          redirectUri,
+          apiKey,
+          apiSecret,
+          scope: ['profile:read', 'profile:write'],
+          environment: (process.env.AUDIUS_ENVIRONMENT || 'production') as 'production' | 'staging',
+        });
 
-      console.log(`✅ Audius OAuth initialized with redirect: ${redirectUri}`);
+        console.log(`✅ Audius OAuth initialized`);
+        console.log(`   Redirect URI: ${redirectUri}`);
+        console.log(`   Environment: ${process.env.AUDIUS_ENVIRONMENT || 'production'}`);
+      } else {
+        console.warn('⚠️ Audius OAuth not configured');
+        console.warn('   Set AUDIUS_API_KEY and AUDIUS_API_SECRET in .env');
+      }
     } catch (err) {
       console.warn('⚠️ Audius OAuth initialization warning:', err);
     }
@@ -198,11 +220,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           console.log('✅ User signed in successfully');
         }
       } else if (method === 'audius') {
-        // Handle Audius OAuth
-        throw new Error('Use signUp() method for Audius OAuth');
+        throw new Error('Use signUp() method for Audius');
       } else if (method === 'soundmoney') {
-        // Handle SoundMoney OAuth
-        throw new Error('Use signUp() method for SoundMoney OAuth');
+        throw new Error('Use signUp() method for SoundMoney');
       } else {
         throw new Error(`Sign in method ${method} not implemented`);
       }
@@ -258,31 +278,39 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         const oauthResult = await audiusOAuthIntegrationService.signUpWithAudius();
 
         if (!oauthResult.success) {
-          throw new Error(oauthResult.error || 'Audius OAuth failed');
+          // Handle specific errors
+          if (oauthResult.error?.includes('cancelled')) {
+            setError('⚠️ Audius authentication was cancelled');
+            console.log('User cancelled Audius OAuth');
+          } else if (oauthResult.error?.includes('not initialized')) {
+            setError(
+              'Audius OAuth not configured\n\n' +
+              '1. Set AUDIUS_API_KEY in .env\n' +
+              '2. Set AUDIUS_API_SECRET in .env\n' +
+              '3. Restart the app'
+            );
+            console.log('Audius OAuth not configured');
+          } else {
+            throw new Error(oauthResult.error || 'Audius OAuth failed');
+          }
+          return;
         }
 
         if (oauthResult.user) {
-          const appUser: User = {
-            id: oauthResult.user.id,
-            email: oauthResult.user.email,
-            name: oauthResult.user.name,
-            avatar: oauthResult.user.avatar,
-            provider: oauthResult.user.provider,
-            createdAt: oauthResult.user.createdAt,
-          };
+          // Get the session that was created
+          const { data: { session } } = await supabase.auth.getSession();
 
-          // Store Audius OAuth token in session
-          if (oauthResult.token) {
+          if (session) {
             await sessionManagementService.storeSession(
-              oauthResult.token.accessToken,
-              oauthResult.token.refreshToken || '',
-              appUser.id,
-              appUser.email,
-              oauthResult.token.expiresIn || 3600
+              session.access_token,
+              session.refresh_token || '',
+              oauthResult.user.id,
+              oauthResult.user.email,
+              session.expires_in || 3600
             );
           }
 
-          setUser(appUser);
+          setUser(oauthResult.user);
           setIsAuthenticated(true);
           setAudiusProfile(oauthResult.profile || null);
 
@@ -291,6 +319,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           setSessionExpiry(timeRemaining || undefined);
 
           console.log('✅ User signed up with Audius OAuth');
+          console.log(`   Name: ${oauthResult.profile?.name}`);
+          console.log(`   Handle: @${oauthResult.profile?.handle}`);
         }
       } else if (method === 'soundmoney') {
         // Handle SoundMoney OAuth sign up using Supabase
@@ -313,7 +343,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           };
 
           // Get or create access token from Supabase session
-          const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+          const { data: { session } } = await supabase.auth.getSession();
 
           if (session) {
             await sessionManagementService.storeSession(
@@ -336,7 +366,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           console.log('✅ User signed up with SoundMoney OAuth');
         }
       } else {
-        throw new Error(`OAuth method ${method} not implemented`);
+        throw new Error(
+          `OAuth method '${method}' not implemented. Available: email, audius, soundmoney`
+        );
       }
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Sign up failed';
@@ -360,7 +392,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         throw new Error(result.error || 'Failed to sign out');
       }
 
-      // Clear Audius OAuth if logged in via Audius
+      // Clear Audius session if logged in via Audius
       if (user?.provider === 'audius') {
         await audiusOAuthIntegrationService.logout();
       }
@@ -416,6 +448,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   };
 
+  const clearError = () => {
+    setError(null);
+  };
+
   const contextValue: AuthContextType = {
     user,
     isLoading,
@@ -425,6 +461,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     signOut,
     updateProfile,
     error,
+    clearError,
     sessionExpiry,
     rememberMe,
     setRememberMe,

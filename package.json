@@ -9,6 +9,7 @@
     "web": "expo start --web"
   },
   "dependencies": {
+    "@audius/sdk": "^12.0.1",
     "@magic-ext/react-native-bare-oauth": "^29.0.0",
     "@magic-sdk/react-native-bare": "^33.0.0",
     "@phantom/react-native-sdk": "^1.0.3",
@@ -43,7 +44,8 @@
     "react-native-reanimated": "~4.1.1",
     "react-native-safe-area-context": "^5.6.2",
     "react-native-screens": "~4.16.0",
-    "react-native-svg": "15.12.1"
+    "react-native-svg": "15.12.1",
+    "web3": "^4.16.0"
   },
   "devDependencies": {
     "@types/react": "~19.1.0",

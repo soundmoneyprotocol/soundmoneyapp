@@ -1,8 +1,8 @@
 /**
- * Audius OAuth Authentication Service
+ * Audius OAuth Authentication Service for React Native/Expo
  *
- * Implements "Log in with Audius" using the postMessage redirect flow
- * Reference: https://docs.audius.org/developers/guides/log-in-with-audius/
+ * Implements OAuth 2.0 with browser redirect + API Key/Secret exchange
+ * Reference: https://docs.audius.org/developers/sdk/oauth/
  */
 
 import * as WebBrowser from 'expo-web-browser';
@@ -38,21 +38,22 @@ export interface AudiusAuthResult {
 }
 
 export interface AudiusOAuthConfig {
-  clientId: string;
+  clientId?: string; // Not used for API Key auth, kept for compatibility
   redirectUri: string;
+  apiKey: string;
+  apiSecret: string;
   scope: string[];
   environment: 'production' | 'staging';
 }
 
 class AudiusAuthService {
   private config: AudiusOAuthConfig | null = null;
-  private authCodeListener: ((code: string) => void) | null = null;
   private currentUser: AudiusUser | null = null;
 
-  // OAuth endpoints
+  // Audius OAuth endpoints
   private readonly AUDIUS_AUTH_URLS = {
-    production: 'https://audius.co',
-    staging: 'https://staging.audius.co',
+    production: 'https://audius.co/oauth',
+    staging: 'https://staging.audius.co/oauth',
   };
 
   private readonly AUDIUS_API_URLS = {
@@ -67,7 +68,6 @@ class AudiusAuthService {
     this.config = config;
     console.log('✅ Audius OAuth initialized');
     console.log(`   Environment: ${config.environment}`);
-    console.log(`   Client ID: ${config.clientId}`);
     console.log(`   Redirect URI: ${config.redirectUri}`);
     console.log(`   Scopes: ${config.scope.join(', ')}`);
   }
@@ -75,21 +75,21 @@ class AudiusAuthService {
   /**
    * Get OAuth authorization URL
    */
-  getAuthorizationUrl(): string {
+  getAuthorizationUrl(appName: string = 'SoundMoneyApp'): string {
     if (!this.config) {
       throw new Error('Audius OAuth not initialized');
     }
 
     const baseUrl = this.AUDIUS_AUTH_URLS[this.config.environment];
     const params = new URLSearchParams({
-      client_id: this.config.clientId,
+      client_id: appName, // Audius uses app name as client_id
       response_type: 'code',
       redirect_uri: this.config.redirectUri,
       scope: this.config.scope.join(' '),
       state: this.generateState(),
     });
 
-    const url = `${baseUrl}/oauth/authorize?${params.toString()}`;
+    const url = `${baseUrl}/authorize?${params.toString()}`;
     console.log('🔐 Generated Audius OAuth URL');
     return url;
   }
@@ -99,7 +99,6 @@ class AudiusAuthService {
    */
   private generateState(): string {
     const state = Math.random().toString(36).substring(7) + Date.now();
-    // Store state for verification
     SecureStore.setItemAsync('audius_oauth_state', state).catch(err =>
       console.error('Failed to store OAuth state:', err)
     );
@@ -121,8 +120,9 @@ class AudiusAuthService {
 
   /**
    * Initiate OAuth login flow
+   * Opens browser, user authenticates, returns to app via deep link
    */
-  async initiateLogin(): Promise<AudiusAuthResult> {
+  async initiateLogin(appName: string = 'SoundMoneyApp'): Promise<AudiusAuthResult> {
     try {
       if (!this.config) {
         return {
@@ -131,9 +131,9 @@ class AudiusAuthService {
         };
       }
 
-      const authUrl = this.getAuthorizationUrl();
+      const authUrl = this.getAuthorizationUrl(appName);
 
-      console.log('🚀 Opening Audius OAuth login...');
+      console.log('🚀 Opening Audius OAuth login in browser...');
 
       // Open browser for OAuth
       const result = await WebBrowser.openAuthSessionAsync(
@@ -143,39 +143,56 @@ class AudiusAuthService {
 
       if (result.type === 'success') {
         const url = result.url;
-        const urlObj = new URL(url);
-        const code = urlObj.searchParams.get('code');
-        const state = urlObj.searchParams.get('state');
+        console.log('✅ OAuth redirect received');
 
-        if (!code) {
+        try {
+          const urlObj = new URL(url);
+          const code = urlObj.searchParams.get('code');
+          const state = urlObj.searchParams.get('state');
+
+          if (!code) {
+            return {
+              success: false,
+              error: 'No authorization code received',
+            };
+          }
+
+          // Verify state
+          const stateValid = await this.verifyState(state || '');
+          if (!stateValid) {
+            return {
+              success: false,
+              error: 'OAuth state mismatch - possible CSRF attack',
+            };
+          }
+
+          console.log('🔄 Exchanging authorization code for token...');
+
+          // Exchange code for token
+          return await this.exchangeCodeForToken(code, appName);
+        } catch (err) {
+          console.error('Error parsing redirect URL:', err);
           return {
             success: false,
-            error: 'No authorization code received',
+            error: 'Failed to parse OAuth response',
           };
         }
-
-        // Verify state
-        const stateValid = await this.verifyState(state || '');
-        if (!stateValid) {
-          return {
-            success: false,
-            error: 'OAuth state mismatch - possible CSRF attack',
-          };
-        }
-
-        // Exchange code for token
-        return await this.exchangeCodeForToken(code);
       } else if (result.type === 'cancel') {
         return {
           success: false,
           error: 'User cancelled OAuth login',
         };
-      } else {
+      } else if (result.type === 'dismiss') {
         return {
           success: false,
-          error: 'OAuth login failed',
+          error: 'OAuth dialog was dismissed',
         };
       }
+
+      return {
+        success: false,
+        error: 'OAuth login failed',
+      };
     } catch (error) {
       console.error('❌ Audius OAuth login error:', error);
       return {
@@ -187,8 +204,12 @@ class AudiusAuthService {
 
   /**
    * Exchange authorization code for access token
+   * Uses API Key & Secret for the backend exchange
    */
-  private async exchangeCodeForToken(code: string): Promise<AudiusAuthResult> {
+  private async exchangeCodeForToken(
+    code: string,
+    appName: string = 'SoundMoneyApp'
+  ): Promise<AudiusAuthResult> {
     try {
       if (!this.config) {
         return {
@@ -199,23 +220,27 @@ class AudiusAuthService {
 
       const baseUrl = this.AUDIUS_AUTH_URLS[this.config.environment];
 
-      console.log('🔄 Exchanging authorization code for token...');
+      console.log('🔐 Exchanging code with API Key/Secret...');
 
-      const response = await fetch(`${baseUrl}/oauth/token`, {
+      // Exchange code for token using API Key/Secret
+      const response = await fetch(`${baseUrl}/token`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          client_id: this.config.clientId,
-          code,
+          client_id: appName,
+          code: code,
           grant_type: 'authorization_code',
           redirect_uri: this.config.redirectUri,
+          api_key: this.config.apiKey,
+          api_secret: this.config.apiSecret,
         }),
       });
 
       if (!response.ok) {
-        const errorData = await response.json();
+        const errorData = await response.json().catch(() => ({}));
+        console.error('Token exchange failed:', errorData);
         return {
           success: false,
           error: errorData.error_description || 'Failed to exchange code for token',
@@ -237,13 +262,15 @@ class AudiusAuthService {
       // Store token securely
       await this.storeToken(token);
 
+      console.log('✅ Token received and stored');
+
       // Fetch user profile
       const userResult = await this.fetchUserProfile(token);
 
       if (!userResult.success || !userResult.user) {
         return {
           success: false,
-          error: 'Failed to fetch user profile',
+          error: 'Failed to fetch user profile after auth',
         };
       }
 
@@ -267,7 +294,7 @@ class AudiusAuthService {
   }
 
   /**
-   * Fetch user profile from Audius API
+   * Fetch user profile from Audius API using access token
    */
   private async fetchUserProfile(token: AudiusAuthToken): Promise<AudiusAuthResult> {
     try {
@@ -280,7 +307,7 @@ class AudiusAuthService {
 
       const apiUrl = this.AUDIUS_API_URLS[this.config.environment];
 
-      console.log('👤 Fetching user profile...');
+      console.log('👤 Fetching user profile with access token...');
 
       const response = await fetch(`${apiUrl}/users/me`, {
         headers: {
@@ -289,6 +316,7 @@ class AudiusAuthService {
       });
 
       if (!response.ok) {
+        console.error('Failed to fetch user profile:', response.status);
         return {
           success: false,
           error: 'Failed to fetch user profile',
@@ -401,15 +429,16 @@ class AudiusAuthService {
 
       console.log('🔄 Refreshing Audius OAuth token...');
 
-      const response = await fetch(`${baseUrl}/oauth/token`, {
+      const response = await fetch(`${baseUrl}/token`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          client_id: this.config.clientId,
           grant_type: 'refresh_token',
           refresh_token: token.refreshToken,
+          api_key: this.config.apiKey,
+          api_secret: this.config.apiSecret,
         }),
       });
 
