@@ -404,8 +404,8 @@ export const MoreScreen: React.FC<MoreScreenProps> = ({ navigation }) => {
       <SoundMoneyProfileCreationModal
         visible={profileCreationModalVisible}
         onClose={() => setProfileCreationModalVisible(false)}
+        navigation={navigation}
         onComplete={() => {
-          // Refresh user profile or perform any other action after profile creation
           console.log('Profile creation completed');
         }}
       />
