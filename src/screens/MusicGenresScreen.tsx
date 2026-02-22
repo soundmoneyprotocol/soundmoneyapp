@@ -315,6 +315,14 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
         if (currentTrack) {
           setCurrentTrack({ ...currentTrack, isPlaying: false });
         }
+
+        // Navigate to Dashboard in Account section after stopping stream
+        console.log('📊 Navigating to Dashboard to view earnings...');
+        setTimeout(() => {
+          navigation.navigate('Account', {
+            screen: 'Dashboard',
+          });
+        }, 500);
       }
     } catch (error) {
       console.error('Failed to stop payment stream:', error);
@@ -450,13 +458,26 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
           )}
         </View>
 
-        <TouchableOpacity style={styles.playButton}>
-          <Ionicons
-            name={isPlaying_ ? 'pause' : 'play'}
-            size={24}
-            color={colors.brand.accent}
-          />
-        </TouchableOpacity>
+        {isCurrentTrack && paymentStream.isActive ? (
+          <TouchableOpacity
+            style={styles.playButton}
+            onPress={stopPaymentStream}
+          >
+            <Ionicons
+              name="pause"
+              size={24}
+              color={colors.brand.accent}
+            />
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity style={styles.playButton}>
+            <Ionicons
+              name="play"
+              size={24}
+              color={colors.brand.accent}
+            />
+          </TouchableOpacity>
+        )}
       </TouchableOpacity>
     );
   };

@@ -64,7 +64,6 @@ export const LiveEventsScreen: React.FC<LiveEventsScreenProps> = ({ navigation }
       // Start streaming and audio playback
       setStreamStartTime(Date.now());
       setIsStreaming(true);
-
       // Start audio playback
       try {
         await playTrack({
@@ -165,6 +164,14 @@ export const LiveEventsScreen: React.FC<LiveEventsScreenProps> = ({ navigation }
     setShowCelebration(false);
     setSessionEarnings(null);
     celebrationScale.setValue(0);
+    
+    // Navigate to Dashboard in Account section to view earnings
+    console.log('📊 Navigating to Dashboard to view earnings...');
+    setTimeout(() => {
+      navigation?.navigate('Account', {
+        screen: 'Dashboard',
+      });
+    }, 500);
   };
 
   const handleBackPress = () => {
@@ -373,7 +380,7 @@ export const LiveEventsScreen: React.FC<LiveEventsScreenProps> = ({ navigation }
               styles.playButton,
               isStreaming && styles.activePlayButton
             ]}
-            onPress={handlePlayPress}
+            onPress={isStreaming ? handleStopStreaming : handlePlayPress}
           >
             <Text style={styles.playButtonText}>
               {isStreaming ? '⏸' : '▶'}
