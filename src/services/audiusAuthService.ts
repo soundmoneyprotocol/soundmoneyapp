@@ -271,23 +271,48 @@ class AudiusAuthService {
       await this.storeToken(token);
       console.log('✅ JWT token stored securely');
 
+      // Try to fetch Audius profile
       const userResult = await this.fetchUserProfile(token);
 
-      if (!userResult.success || !userResult.user) {
+      // If profile fetch succeeds, use the real data
+      if (userResult.success && userResult.user) {
+        this.currentUser = userResult.user;
+
+        console.log('✅ Audius OAuth login successful');
+        console.log(`   User: ${userResult.user.name} (@${userResult.user.handle})`);
+
         return {
-          success: false,
-          error: 'Failed to fetch user profile',
+          success: true,
+          user: userResult.user,
+          token,
         };
       }
 
-      this.currentUser = userResult.user;
+      // If profile fetch fails, create a fallback SoundMoney user
+      console.warn('⚠️ Failed to fetch Audius profile, creating SoundMoney user account');
 
-      console.log('✅ Audius OAuth login successful');
-      console.log(`   User: ${userResult.user.name} (@${userResult.user.handle})`);
+      const fallbackUser: AudiusUser = {
+        userId: decoded.user_id || 'unknown',
+        email: decoded.email || undefined,
+        name: decoded.name || 'SoundMoney User',
+        handle: decoded.handle || `user_${Date.now()}`,
+        profileImageUrl: undefined,
+        verified: false,
+        followerCount: 0,
+        followingCount: 0,
+        trackCount: 0,
+        playlistCount: 0,
+      };
+
+      this.currentUser = fallbackUser;
+
+      console.log('✅ SoundMoney account created successfully');
+      console.log(`   User: ${fallbackUser.name} (@${fallbackUser.handle})`);
+      console.log('   👉 Complete your profile in Accounts > Profiles');
 
       return {
         success: true,
-        user: userResult.user,
+        user: fallbackUser,
         token,
       };
     } catch (error) {
@@ -298,9 +323,6 @@ class AudiusAuthService {
       };
     }
   }
-
-  /**
-   * Fetch user profile from Audius API
 
   /**
    * Fetch user profile from Audius API
