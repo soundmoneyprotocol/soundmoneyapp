@@ -74,6 +74,7 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
   const [searchModalVisible, setSearchModalVisible] = useState(false);
   const [audiusTracks, setAudiusTracks] = useState<Track[]>([]);
   const [loadingAudius, setLoadingAudius] = useState(false);
+  const [isAudioPaused, setIsAudioPaused] = useState(false);
   const [paymentStream, setPaymentStream] = useState<PaymentStream>({
     isActive: false,
     flowRate: '0',
@@ -241,6 +242,7 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
       console.log(`🎵 Starting playback and payment stream for track: ${track.title}`);
       console.log(`💰 Flow rate: ${track.streamPrice} BZY/second to ${track.artist}`);
 
+      setIsAudioPaused(false);
       setPaymentStream({
         isActive: true,
         flowRate: track.streamPrice,
@@ -273,6 +275,22 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
     } catch (error) {
       console.error('Failed to start payment stream:', error);
       Alert.alert('Stream Error', 'Failed to start payment stream. Please check your wallet connection.');
+    }
+  };
+
+  const handlePauseAudio = async () => {
+    try {
+      if (isAudioPaused) {
+        console.log('▶️ Resuming audio playback');
+        await resumePlayback();
+        setIsAudioPaused(false);
+      } else {
+        console.log('⏸️ Pausing audio playback');
+        await pausePlayback();
+        setIsAudioPaused(true);
+      }
+    } catch (error) {
+      console.error('Failed to pause/resume audio:', error);
     }
   };
 
@@ -315,6 +333,16 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
         if (currentTrack) {
           setCurrentTrack({ ...currentTrack, isPlaying: false });
         }
+
+        setIsAudioPaused(false);
+
+        // Navigate to Dashboard in Account section after stopping stream
+        console.log('📊 Navigating to Dashboard to view earnings...');
+        setTimeout(() => {
+          navigation.navigate('Account', {
+            screen: 'Dashboard',
+          });
+        }, 500);
       }
     } catch (error) {
       console.error('Failed to stop payment stream:', error);
@@ -450,13 +478,26 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
           )}
         </View>
 
-        <TouchableOpacity style={styles.playButton}>
-          <Ionicons
-            name={isPlaying_ ? 'pause' : 'play'}
-            size={24}
-            color={colors.brand.accent}
-          />
-        </TouchableOpacity>
+        {isCurrentTrack && paymentStream.isActive ? (
+          <TouchableOpacity
+            style={styles.playButton}
+            onPress={handlePauseAudio}
+          >
+            <Ionicons
+              name={isAudioPaused ? 'play' : 'pause'}
+              size={24}
+              color={colors.brand.accent}
+            />
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity style={styles.playButton}>
+            <Ionicons
+              name="play"
+              size={24}
+              color={colors.brand.accent}
+            />
+          </TouchableOpacity>
+        )}
       </TouchableOpacity>
     );
   };
