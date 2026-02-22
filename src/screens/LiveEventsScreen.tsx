@@ -40,6 +40,7 @@ export const LiveEventsScreen: React.FC<LiveEventsScreenProps> = ({ navigation }
   const [streamingBZYAmount, setStreamingBZYAmount] = useState(0.00);
   const [streamStartTime, setStreamStartTime] = useState<number | null>(null);
   const [showCelebration, setShowCelebration] = useState(false);
+  const [isAudioPaused, setIsAudioPaused] = useState(false);
   const [sessionEarnings, setSessionEarnings] = useState<{bzy: number, usd: number} | null>(null);
   const animatedValue = useRef(new Animated.Value(0)).current;
   const pulseAnimation = useRef(new Animated.Value(1)).current;
@@ -59,11 +60,28 @@ export const LiveEventsScreen: React.FC<LiveEventsScreenProps> = ({ navigation }
     setIsFollowing(!isFollowing);
   };
 
+  const handlePauseAudio = async () => {
+    try {
+      if (isAudioPaused) {
+        console.log('▶️ Resuming audio playback');
+        await resumePlayback();
+        setIsAudioPaused(false);
+      } else {
+        console.log('⏸️ Pausing audio playback');
+        await pausePlayback();
+        setIsAudioPaused(true);
+      }
+    } catch (error) {
+      console.error('Failed to pause/resume audio:', error);
+    }
+  };
+
   const handlePlayPress = async () => {
     if (!isStreaming) {
       // Start streaming and audio playback
       setStreamStartTime(Date.now());
       setIsStreaming(true);
+      setIsAudioPaused(false);
 
       // Start audio playback
       try {
@@ -131,6 +149,7 @@ export const LiveEventsScreen: React.FC<LiveEventsScreenProps> = ({ navigation }
     setIsStreaming(false);
     setStreamStartTime(null);
     setStreamingBZYAmount(0);
+    setIsAudioPaused(false);
   };
 
   const saveStreamingEarnings = async (bzyAmount: number, usdAmount: number) => {
@@ -165,6 +184,14 @@ export const LiveEventsScreen: React.FC<LiveEventsScreenProps> = ({ navigation }
     setShowCelebration(false);
     setSessionEarnings(null);
     celebrationScale.setValue(0);
+    
+    // Navigate to Dashboard in Account section to view earnings
+    console.log('📊 Navigating to Dashboard to view earnings...');
+    setTimeout(() => {
+      navigation?.navigate('Account', {
+        screen: 'Dashboard',
+      });
+    }, 500);
   };
 
   const handleBackPress = () => {
@@ -373,10 +400,10 @@ export const LiveEventsScreen: React.FC<LiveEventsScreenProps> = ({ navigation }
               styles.playButton,
               isStreaming && styles.activePlayButton
             ]}
-            onPress={handlePlayPress}
+            onPress={isStreaming ? handlePauseAudio : handlePlayPress}
           >
             <Text style={styles.playButtonText}>
-              {isStreaming ? '⏸' : '▶'}
+              {isStreaming ? (isAudioPaused ? '▶' : '⏸') : '▶'}
             </Text>
           </TouchableOpacity>
         </View>
