@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -10,6 +10,7 @@ import {
   Image,
   Alert,
   ActivityIndicator,
+  Animated,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, typography } from '../theme/colors';
@@ -74,6 +75,7 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
   const [searchModalVisible, setSearchModalVisible] = useState(false);
   const [audiusTracks, setAudiusTracks] = useState<Track[]>([]);
   const [loadingAudius, setLoadingAudius] = useState(false);
+  const glowAnimation = useRef(new Animated.Value(0)).current;
   const [paymentStream, setPaymentStream] = useState<PaymentStream>({
     isActive: false,
     flowRate: '0',
@@ -99,6 +101,27 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
       audioService.cleanup();
     };
   }, []);
+
+  // Glow animation for track items
+  useEffect(() => {
+    const glow = Animated.loop(
+      Animated.sequence([
+        Animated.timing(glowAnimation, {
+          toValue: 1,
+          duration: 1500,
+          useNativeDriver: false,
+        }),
+        Animated.timing(glowAnimation, {
+          toValue: 0,
+          duration: 1500,
+          useNativeDriver: false,
+        }),
+      ])
+    );
+    glow.start();
+
+    return () => glow.stop();
+  }, [glowAnimation]);
 
   const fetchAudiusTracks = async () => {
     setLoadingAudius(true);
@@ -382,13 +405,27 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
     const isCurrentTrack = currentTrack?.id === item.id;
     const isPlaying_ = isCurrentTrack && paymentStream.isActive;
 
+    const glowOpacity = glowAnimation.interpolate({
+      inputRange: [0, 1],
+      outputRange: [0, 0.8],
+    });
+
     return (
-      <TouchableOpacity
+      <Animated.View
         style={[
-          styles.trackItem,
-          { backgroundColor: colors.background.card },
-          isCurrentTrack && styles.activeTrack
+          styles.glowContainer,
+          {
+            shadowOpacity: glowOpacity,
+            shadowColor: colors.brand.accent,
+          },
         ]}
+      >
+        <TouchableOpacity
+          style={[
+            styles.trackItem,
+            { backgroundColor: colors.background.card },
+            isCurrentTrack && styles.activeTrack
+          ]}
         onPress={() => isPlaying_
           ? stopPaymentStream()
           : startPaymentStream(item)
@@ -479,6 +516,7 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
           </TouchableOpacity>
         )}
       </TouchableOpacity>
+      </Animated.View>
     );
   };
 
@@ -734,6 +772,11 @@ const styles = StyleSheet.create({
   loadingText: {
     ...typography.body,
     marginTop: spacing.md,
+  },
+  glowContainer: {
+    shadowOffset: { width: 0, height: 0 },
+    shadowRadius: 8,
+    elevation: 5,
   },
   trackItem: {
     flexDirection: 'row',
