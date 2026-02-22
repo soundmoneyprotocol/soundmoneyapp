@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -9,6 +9,7 @@ import {
   Dimensions,
   Alert,
   ActivityIndicator,
+  Animated,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -23,9 +24,10 @@ import { poolAddressService, PoolAddress } from '../services/poolAddressService'
 
 interface BezyScreenProps {
   navigation?: any;
+  route?: any;
 }
 
-export const BezyScreen: React.FC<BezyScreenProps> = ({ navigation }) => {
+export const BezyScreen: React.FC<BezyScreenProps> = ({ navigation, route }) => {
   const [showLaunchModal, setShowLaunchModal] = useState(false);
   const [showNewCoinScreen, setShowNewCoinScreen] = useState(false);
   const [showBuyBezyModal, setShowBuyBezyModal] = useState(false);
@@ -34,6 +36,8 @@ export const BezyScreen: React.FC<BezyScreenProps> = ({ navigation }) => {
   const [generatedPool, setGeneratedPool] = useState<PoolAddress | null>(null);
   const [poolCopied, setPoolCopied] = useState(false);
   const [memberCopied, setMemberCopied] = useState(false);
+  const [isGuidedMode, setIsGuidedMode] = useState(false);
+  const glowAnimation = useRef(new Animated.Value(0)).current;
 
   // Blockchain integration
   const {
@@ -77,6 +81,31 @@ export const BezyScreen: React.FC<BezyScreenProps> = ({ navigation }) => {
     console.log('🔗 BezyScreen: Blockchain service available');
     console.log('💼 Wallet status:', { connected: wallet.connected, address: wallet.address });
   }, [wallet]);
+
+  useEffect(() => {
+    // Detect if coming from StreamingPayments guided workflow
+    if (route?.params?.fromStreamingPayments) {
+      setIsGuidedMode(true);
+      // Start glow animation
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(glowAnimation, {
+            toValue: 1,
+            duration: 1500,
+            useNativeDriver: false,
+          }),
+          Animated.timing(glowAnimation, {
+            toValue: 0,
+            duration: 1500,
+            useNativeDriver: false,
+          }),
+        ])
+      ).start();
+    } else {
+      setIsGuidedMode(false);
+      glowAnimation.setValue(0);
+    }
+  }, [route?.params?.fromStreamingPayments]);
 
   const handleLaunchPool = () => {
     // Generate a new streaming pool address with member address
@@ -248,6 +277,14 @@ export const BezyScreen: React.FC<BezyScreenProps> = ({ navigation }) => {
         setPoolCopied(true);
         // In a real app, this would use React Native Clipboard API
         setTimeout(() => setPoolCopied(false), 2000);
+
+        // If coming from StreamingPayments guided mode, navigate back with pool address
+        if (isGuidedMode && route?.params?.addressType === 'pool') {
+          console.log('📍 Navigating back to StreamingPayments with pool address');
+          navigation?.navigate('StreamingPayments', {
+            poolAddressFromBezy: generatedPool.address,
+          });
+        }
       } catch (error) {
         Alert.alert('Error', 'Failed to copy address');
       }
@@ -260,10 +297,29 @@ export const BezyScreen: React.FC<BezyScreenProps> = ({ navigation }) => {
         setMemberCopied(true);
         // In a real app, this would use React Native Clipboard API
         setTimeout(() => setMemberCopied(false), 2000);
+
+        // If coming from StreamingPayments guided mode, navigate back with member address
+        if (isGuidedMode && route?.params?.addressType === 'member') {
+          console.log('📍 Navigating back to StreamingPayments with member address');
+          navigation?.navigate('StreamingPayments', {
+            memberAddressFromBezy: generatedPool.memberAddress,
+          });
+        }
       } catch (error) {
         Alert.alert('Error', 'Failed to copy address');
       }
     }
+  };
+
+  const glowStyle = {
+    opacity: glowAnimation.interpolate({
+      inputRange: [0, 1],
+      outputRange: [1, 0.6],
+    }),
+    shadowOpacity: glowAnimation.interpolate({
+      inputRange: [0, 1],
+      outputRange: [0, 0.8],
+    }),
   };
 
   if (showNewCoinScreen) {
@@ -335,9 +391,19 @@ export const BezyScreen: React.FC<BezyScreenProps> = ({ navigation }) => {
         </View>
 
         {/* Launch Pool Button */}
-        <TouchableOpacity style={styles.launchButton} onPress={handleLaunchPool}>
-          <Text style={styles.launchButtonText}>Launch Pool</Text>
-        </TouchableOpacity>
+        <Animated.View style={[isGuidedMode && glowStyle]}>
+          <TouchableOpacity
+            style={[
+              styles.launchButton,
+              isGuidedMode && styles.launchButtonGlowing
+            ]}
+            onPress={handleLaunchPool}
+          >
+            <Text style={styles.launchButtonText}>
+              {isGuidedMode ? '✨ Launch Pool' : 'Launch Pool'}
+            </Text>
+          </TouchableOpacity>
+        </Animated.View>
 
         {/* Token Distribution Donut Chart */}
         <View style={styles.distributionSection}>
@@ -1056,6 +1122,12 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     marginBottom: spacing.xl,
+  },
+  launchButtonGlowing: {
+    shadowColor: colors.brand.accent,
+    shadowOffset: { width: 0, height: 0 },
+    shadowRadius: 12,
+    elevation: 8,
   },
   launchButtonText: {
     ...typography.body,
