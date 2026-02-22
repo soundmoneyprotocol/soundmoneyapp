@@ -14,6 +14,7 @@ import { colors, spacing, typography } from '../theme/colors';
 import { useAuth } from '../context/AuthContext';
 import { PrivacySecurityModal } from '../components/PrivacySecurityModal';
 import { SubscriptionModal } from '../components/SubscriptionModal';
+import { SoundMoneyProfileCreationModal } from '../components/SoundMoneyProfileCreationModal';
 
 interface MenuSection {
   title: string;
@@ -28,6 +29,7 @@ interface MenuItem {
   action?: () => void;
   value?: boolean;
   dangerous?: boolean;
+  highlight?: boolean;
 }
 
 interface MoreScreenProps {
@@ -46,6 +48,7 @@ export const MoreScreen: React.FC<MoreScreenProps> = ({ navigation }) => {
   // State for modals
   const [privacyModalVisible, setPrivacyModalVisible] = useState(false);
   const [subscriptionModalVisible, setSubscriptionModalVisible] = useState(false);
+  const [profileCreationModalVisible, setProfileCreationModalVisible] = useState(false);
 
   const handleSignOut = async () => {
     Alert.alert(
@@ -66,6 +69,14 @@ export const MoreScreen: React.FC<MoreScreenProps> = ({ navigation }) => {
     {
       title: 'Account',
       items: [
+        {
+          title: 'Complete Your Profile',
+          subtitle: 'Add display name, handle, and photo',
+          emoji: '✨',
+          type: 'navigation',
+          action: () => setProfileCreationModalVisible(true),
+          highlight: true,
+        },
         {
           title: 'Profile Settings',
           subtitle: 'Edit your profile and preferences',
@@ -280,19 +291,24 @@ export const MoreScreen: React.FC<MoreScreenProps> = ({ navigation }) => {
         style={[
           styles.menuItem,
           item.dangerous && styles.dangerousItem,
+          item.highlight && styles.highlightedItem,
         ]}
         onPress={item.action}
         disabled={item.type === 'toggle'}
         activeOpacity={0.7}
       >
         <View style={styles.menuItemLeft}>
-          <View style={styles.menuItemIcon}>
+          <View style={[
+            styles.menuItemIcon,
+            item.highlight && styles.highlightedIcon,
+          ]}>
             <Text style={styles.menuItemEmoji}>{item.emoji}</Text>
           </View>
           <View style={styles.menuItemText}>
             <Text style={[
               styles.menuItemTitle,
               item.dangerous && styles.dangerousText,
+              item.highlight && styles.highlightedText,
             ]}>
               {item.title}
             </Text>
@@ -383,6 +399,16 @@ export const MoreScreen: React.FC<MoreScreenProps> = ({ navigation }) => {
         visible={subscriptionModalVisible}
         onClose={() => setSubscriptionModalVisible(false)}
       />
+
+      {/* SoundMoney Profile Creation Modal */}
+      <SoundMoneyProfileCreationModal
+        visible={profileCreationModalVisible}
+        onClose={() => setProfileCreationModalVisible(false)}
+        onComplete={() => {
+          // Refresh user profile or perform any other action after profile creation
+          console.log('Profile creation completed');
+        }}
+      />
     </SafeAreaView>
   );
 };
@@ -464,6 +490,9 @@ const styles = StyleSheet.create({
   dangerousItem: {
     backgroundColor: colors.background.primary,
   },
+  highlightedItem: {
+    backgroundColor: 'rgba(255, 193, 7, 0.08)',
+  },
   menuItemLeft: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -477,6 +506,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: spacing.md,
+  },
+  highlightedIcon: {
+    backgroundColor: 'rgba(255, 193, 7, 0.2)',
   },
   menuItemEmoji: {
     fontSize: 20,
@@ -492,6 +524,10 @@ const styles = StyleSheet.create({
   },
   dangerousText: {
     color: colors.error,
+  },
+  highlightedText: {
+    color: colors.brand.yellow,
+    fontWeight: '700',
   },
   menuItemSubtitle: {
     ...typography.caption,

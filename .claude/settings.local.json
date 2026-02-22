@@ -64,7 +64,8 @@
       "Bash(head:*)",
       "Bash(grep 8082:*)",
       "Bash(xargs -r kill -9)",
-      "Bash(python3:*)"
+      "Bash(python3:*)",
+      "mcp__ide__getDiagnostics"
     ],
     "deny": [],
     "ask": []
