@@ -23,6 +23,7 @@ const { width } = Dimensions.get('window');
 
 interface StreamingPaymentsScreenProps {
   navigation?: any;
+  route?: any;
 }
 
 interface StreamTransaction {
@@ -34,7 +35,7 @@ interface StreamTransaction {
   token: string;
 }
 
-export const StreamingPaymentsScreen: React.FC<StreamingPaymentsScreenProps> = ({ navigation }) => {
+export const StreamingPaymentsScreen: React.FC<StreamingPaymentsScreenProps> = ({ navigation, route }) => {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState('Streams');
   const [activeFilter, setActiveFilter] = useState('Incoming');
@@ -57,6 +58,26 @@ export const StreamingPaymentsScreen: React.FC<StreamingPaymentsScreenProps> = (
   useEffect(() => {
     initializeWallet();
   }, []);
+
+  // Handle route params when returning from Bezy
+  useEffect(() => {
+    const unsubscribe = navigation?.addListener('focus', () => {
+      const params = route?.params;
+      if (params?.poolAddressFromBezy) {
+        setPoolAddress(params.poolAddressFromBezy);
+        console.log('✅ Pool address populated from Bezy');
+        // Clear the param to avoid re-population
+        navigation?.setParams({ poolAddressFromBezy: null });
+      }
+      if (params?.memberAddressFromBezy) {
+        setMemberAddress(params.memberAddressFromBezy);
+        console.log('✅ Member address populated from Bezy');
+        // Clear the param to avoid re-population
+        navigation?.setParams({ memberAddressFromBezy: null });
+      }
+    });
+    return unsubscribe;
+  }, [navigation, route?.params]);
 
   const initializeWallet = async () => {
     try {
@@ -258,6 +279,26 @@ export const StreamingPaymentsScreen: React.FC<StreamingPaymentsScreenProps> = (
       setConnectedAddress(testWallet);
       fetchBalances(testWallet);
       Alert.alert('Connected', `Connected to wallet: ${testWallet.substring(0, 12)}...`);
+    }
+  };
+
+  const handlePoolAddressFocus = () => {
+    if (!poolAddress.trim()) {
+      console.log('📍 Pool address empty - navigating to Bezy');
+      navigation?.navigate('Bezy', {
+        fromStreamingPayments: true,
+        addressType: 'pool'
+      });
+    }
+  };
+
+  const handleMemberAddressFocus = () => {
+    if (!memberAddress.trim()) {
+      console.log('📍 Member address empty - navigating to Bezy');
+      navigation?.navigate('Bezy', {
+        fromStreamingPayments: true,
+        addressType: 'member'
+      });
     }
   };
 
@@ -466,12 +507,14 @@ export const StreamingPaymentsScreen: React.FC<StreamingPaymentsScreenProps> = (
           <View style={styles.inputContainer}>
             <Text style={[styles.inputLabel, { color: colors.text.secondary }]}>
               Pool Address
+              {poolAddress ? '' : ' 💡 Click to get from Bezy'}
             </Text>
             <TextInput
               style={[styles.input, { backgroundColor: colors.background.card, color: colors.text.primary }]}
               value={poolAddress}
               onChangeText={setPoolAddress}
-              placeholder="Enter pool address"
+              onFocus={handlePoolAddressFocus}
+              placeholder="Enter or click to get pool address from Bezy"
               placeholderTextColor={colors.text.secondary}
               editable={walletConnected && !loading}
             />
@@ -480,12 +523,14 @@ export const StreamingPaymentsScreen: React.FC<StreamingPaymentsScreenProps> = (
           <View style={styles.inputContainer}>
             <Text style={[styles.inputLabel, { color: colors.text.secondary }]}>
               Member Address
+              {memberAddress ? '' : ' 💡 Click to get from Bezy'}
             </Text>
             <TextInput
               style={[styles.input, { backgroundColor: colors.background.card, color: colors.text.primary }]}
               value={memberAddress}
               onChangeText={setMemberAddress}
-              placeholder="Enter member address"
+              onFocus={handleMemberAddressFocus}
+              placeholder="Enter or click to get member address from Bezy"
               placeholderTextColor={colors.text.secondary}
               editable={walletConnected && !loading}
             />

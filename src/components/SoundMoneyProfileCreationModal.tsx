@@ -171,17 +171,11 @@ export const SoundMoneyProfileCreationModal: React.FC<SoundMoneyProfileCreationM
 
       Alert.alert('Success', 'Your profile has been created successfully! 🎉', [
         {
-          text: 'Start Streaming',
+          text: 'View My Profile',
           onPress: () => {
-            console.log('✅ Profile creation completed - navigating to Music Genres');
+            console.log('✅ Profile creation completed - closing modal and opening MyProfile');
             onComplete?.();
             onClose();
-            // Navigate to Music Genres to start streaming
-            if (navigation) {
-              setTimeout(() => {
-                navigation.navigate('MusicGenres');
-              }, 300);
-            }
           },
         },
       ]);
@@ -297,13 +291,9 @@ export const SoundMoneyProfileCreationModal: React.FC<SoundMoneyProfileCreationM
                   placeholderTextColor={colors.text.secondary}
                   value={handle}
                   onChangeText={setHandle}
-                  autoCapitalize="none"
                   editable={!saving}
                 />
               </View>
-              <Text style={styles.helperText}>
-                3-20 characters. Letters, numbers, underscores, and hyphens only.
-              </Text>
               {errors.handle && (
                 <Text style={styles.errorText}>{errors.handle}</Text>
               )}
@@ -311,9 +301,7 @@ export const SoundMoneyProfileCreationModal: React.FC<SoundMoneyProfileCreationM
 
             {/* Bio */}
             <View style={styles.formGroup}>
-              <Text style={styles.label}>
-                Bio ({bio.length}/500)
-              </Text>
+              <Text style={styles.label}>Bio</Text>
               <TextInput
                 style={[
                   styles.bioInput,
@@ -323,58 +311,32 @@ export const SoundMoneyProfileCreationModal: React.FC<SoundMoneyProfileCreationM
                 placeholderTextColor={colors.text.secondary}
                 value={bio}
                 onChangeText={setBio}
-                multiline
-                numberOfLines={4}
                 maxLength={500}
+                multiline
                 editable={!saving}
               />
+              <Text style={styles.bioCharCount}>{bio.length}/500</Text>
               {errors.bio && (
                 <Text style={styles.errorText}>{errors.bio}</Text>
               )}
             </View>
 
-            {/* Help Text */}
-            <View style={styles.infoBox}>
-              <Ionicons name="information-circle" size={20} color={colors.brand.accent} />
-              <View style={styles.infoContent}>
-                <Text style={styles.infoTitle}>Ready to Earn! 🎶</Text>
-                <Text style={styles.infoText}>
-                  Your profile is complete! Start streaming music and earning BZY tokens right away.
-                </Text>
-              </View>
-            </View>
-
-            <View style={styles.spacer} />
-          </ScrollView>
-        )}
-
-        {/* Action Buttons */}
-        {!loading && (
-          <View style={styles.footer}>
-            <TouchableOpacity
-              style={[styles.button, styles.secondaryButton]}
-              onPress={onClose}
-              disabled={saving}
-            >
-              <Text style={styles.secondaryButtonText}>Cancel</Text>
-            </TouchableOpacity>
-
+            {/* Save Button */}
             <TouchableOpacity
               style={[
-                styles.button,
-                styles.primaryButton,
-                saving && styles.buttonDisabled,
+                styles.saveButton,
+                saving && styles.saveButtonDisabled
               ]}
               onPress={handleSaveProfile}
               disabled={saving}
             >
               {saving ? (
-                <ActivityIndicator size="small" color={colors.text.inverse} />
+                <ActivityIndicator size="small" color={colors.background.primary} />
               ) : (
-                <Text style={styles.primaryButtonText}>Create Profile</Text>
+                <Text style={styles.saveButtonText}>Save Profile</Text>
               )}
             </TouchableOpacity>
-          </View>
+          </ScrollView>
         )}
       </View>
     </Modal>
@@ -391,41 +353,41 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.lg,
+    paddingVertical: spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: colors.border.primary,
   },
   headerTitle: {
-    ...typography.h2,
+    ...typography.heading,
+    fontSize: 20,
+    fontWeight: '700',
     color: colors.text.primary,
-    fontWeight: '600',
+  },
+  content: {
+    flex: 1,
+  },
+  contentContainer: {
+    padding: spacing.lg,
+    paddingBottom: spacing.xl,
   },
   loadingContainer: {
     flex: 1,
-    alignItems: 'center',
     justifyContent: 'center',
+    alignItems: 'center',
   },
   loadingText: {
     ...typography.body,
     color: colors.text.secondary,
     marginTop: spacing.md,
   },
-  content: {
-    flex: 1,
-  },
-  contentContainer: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.xxl,
-  },
   imageSection: {
     alignItems: 'center',
     marginBottom: spacing.xl,
   },
   sectionTitle: {
-    ...typography.h4,
-    color: colors.text.primary,
+    ...typography.body,
     fontWeight: '600',
+    color: colors.text.primary,
     marginBottom: spacing.md,
   },
   imageContainer: {
@@ -443,10 +405,8 @@ const styles = StyleSheet.create({
     height: 120,
     borderRadius: 60,
     backgroundColor: colors.background.card,
-    alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: colors.border.primary,
+    alignItems: 'center',
   },
   cameraIconContainer: {
     position: 'absolute',
@@ -456,13 +416,11 @@ const styles = StyleSheet.create({
     height: 36,
     borderRadius: 18,
     backgroundColor: colors.brand.accent,
-    alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 3,
-    borderColor: colors.background.primary,
+    alignItems: 'center',
   },
   imageHint: {
-    ...typography.caption,
+    ...typography.small,
     color: colors.text.secondary,
   },
   formGroup: {
@@ -470,126 +428,80 @@ const styles = StyleSheet.create({
   },
   label: {
     ...typography.body,
-    color: colors.text.primary,
     fontWeight: '600',
+    color: colors.text.primary,
     marginBottom: spacing.sm,
   },
   input: {
+    ...typography.body,
     backgroundColor: colors.background.card,
-    borderWidth: 1,
-    borderColor: colors.border.primary,
-    borderRadius: 8,
+    color: colors.text.primary,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
-    color: colors.text.primary,
-    ...typography.body,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.border.primary,
   },
   inputError: {
     borderColor: colors.error,
-  },
-  errorText: {
-    ...typography.caption,
-    color: colors.error,
-    marginTop: spacing.xs,
   },
   handleInputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.background.card,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: colors.border.primary,
-    borderRadius: 8,
-    paddingHorizontal: spacing.md,
+    paddingLeft: spacing.md,
   },
   handlePrefix: {
     ...typography.body,
-    color: colors.text.secondary,
     fontWeight: '600',
-    marginRight: spacing.xs,
+    color: colors.text.secondary,
   },
   handleInput: {
-    flex: 1,
-    paddingVertical: spacing.md,
-    color: colors.text.primary,
     ...typography.body,
-  },
-  helperText: {
-    ...typography.caption,
-    color: colors.text.secondary,
-    marginTop: spacing.xs,
+    color: colors.text.primary,
+    flex: 1,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.md,
   },
   bioInput: {
+    ...typography.body,
     backgroundColor: colors.background.card,
-    borderWidth: 1,
-    borderColor: colors.border.primary,
-    borderRadius: 8,
+    color: colors.text.primary,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
-    color: colors.text.primary,
-    ...typography.body,
-    textAlignVertical: 'top',
-  },
-  infoBox: {
-    flexDirection: 'row',
-    backgroundColor: colors.background.card,
     borderRadius: 8,
-    padding: spacing.md,
-    marginTop: spacing.xl,
-    alignItems: 'flex-start',
-  },
-  infoContent: {
-    flex: 1,
-    marginLeft: spacing.md,
-  },
-  infoTitle: {
-    ...typography.body,
-    color: colors.text.primary,
-    fontWeight: '600',
-    marginBottom: spacing.xs,
-  },
-  infoText: {
-    ...typography.caption,
-    color: colors.text.secondary,
-  },
-  spacer: {
-    height: spacing.lg,
-  },
-  footer: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.lg,
-    borderTopWidth: 1,
-    borderTopColor: colors.border.primary,
-    backgroundColor: colors.background.primary,
-  },
-  button: {
-    flex: 1,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  primaryButton: {
-    backgroundColor: colors.brand.accent,
-  },
-  primaryButtonText: {
-    ...typography.body,
-    color: colors.text.inverse,
-    fontWeight: '600',
-  },
-  secondaryButton: {
-    backgroundColor: colors.background.card,
     borderWidth: 1,
     borderColor: colors.border.primary,
+    minHeight: 100,
+    textAlignVertical: 'top',
   },
-  secondaryButtonText: {
-    ...typography.body,
-    color: colors.text.primary,
-    fontWeight: '600',
+  bioCharCount: {
+    ...typography.small,
+    color: colors.text.secondary,
+    marginTop: spacing.sm,
+    textAlign: 'right',
   },
-  buttonDisabled: {
+  errorText: {
+    ...typography.small,
+    color: colors.error,
+    marginTop: spacing.sm,
+  },
+  saveButton: {
+    backgroundColor: colors.brand.accent,
+    paddingVertical: spacing.md,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginTop: spacing.lg,
+  },
+  saveButtonDisabled: {
     opacity: 0.6,
+  },
+  saveButtonText: {
+    ...typography.body,
+    fontWeight: '700',
+    color: colors.background.primary,
   },
 });
