@@ -145,6 +145,16 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
               </Pressable>
 
               <SocialButton
+                icon="🔊"
+                title="Continue with SoundCloud"
+                onPress={() => handleSocialSignUp('soundcloud')}
+                disabled={isLoading}
+                style={styles.soundcloudButton}
+              />
+
+              {/* Commented out - Coming soon */}
+              {/*
+              <SocialButton
                 icon="🍎"
                 title="Continue with Apple"
                 onPress={() => handleSocialSignUp('apple')}
@@ -157,13 +167,6 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
                 onPress={() => handleSocialSignUp('google')}
                 disabled={isLoading}
                 style={styles.googleButton}
-              />
-              <SocialButton
-                icon="🔊"
-                title="Continue with SoundCloud"
-                onPress={() => handleSocialSignUp('soundcloud')}
-                disabled={isLoading}
-                style={styles.soundcloudButton}
               />
               <SocialButton
                 icon="🎬"
@@ -186,6 +189,7 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
                 disabled={isLoading}
                 style={styles.instagramButton}
               />
+              */}
             </View>
 
             <View style={styles.divider}>

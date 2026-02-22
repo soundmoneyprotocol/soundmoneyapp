@@ -21,12 +21,14 @@ interface SoundMoneyProfileCreationModalProps {
   visible: boolean;
   onClose: () => void;
   onComplete?: () => void;
+  navigation?: any;
 }
 
 export const SoundMoneyProfileCreationModal: React.FC<SoundMoneyProfileCreationModalProps> = ({
   visible,
   onClose,
   onComplete,
+  navigation,
 }) => {
   const { user } = useAuth();
   const [loading, setLoading] = useState(false);
@@ -169,11 +171,17 @@ export const SoundMoneyProfileCreationModal: React.FC<SoundMoneyProfileCreationM
 
       Alert.alert('Success', 'Your profile has been created successfully! 🎉', [
         {
-          text: 'OK',
+          text: 'Start Streaming',
           onPress: () => {
-            console.log('✅ Profile creation completed - notifying parent component');
+            console.log('✅ Profile creation completed - navigating to Music Genres');
             onComplete?.();
             onClose();
+            // Navigate to Music Genres to start streaming
+            if (navigation) {
+              setTimeout(() => {
+                navigation.navigate('MusicGenres');
+              }, 300);
+            }
           },
         },
       ]);
@@ -329,9 +337,9 @@ export const SoundMoneyProfileCreationModal: React.FC<SoundMoneyProfileCreationM
             <View style={styles.infoBox}>
               <Ionicons name="information-circle" size={20} color={colors.brand.accent} />
               <View style={styles.infoContent}>
-                <Text style={styles.infoTitle}>Profile Complete! 🎉</Text>
+                <Text style={styles.infoTitle}>Ready to Earn! 🎶</Text>
                 <Text style={styles.infoText}>
-                  You can edit your profile anytime from your account settings and My Profiles.
+                  Your profile is complete! Start streaming music and earning BZY tokens right away.
                 </Text>
               </View>
             </View>

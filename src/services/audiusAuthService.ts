@@ -159,6 +159,67 @@ class AudiusAuthService {
   }
 
   /**
+   * Safely parse JWT exp claim to ISO string with bounds checking
+   */
+  private getExpirationDetails(expClaim: any): { expiresAt: string; expiresIn: number } {
+    try {
+      // Default to 1 hour if exp is invalid
+      const defaultExpiresIn = 3600;
+      const now = Math.floor(Date.now() / 1000);
+
+      // Handle missing or invalid exp claim
+      if (!expClaim || typeof expClaim !== 'number') {
+        console.warn('⚠️  Invalid or missing exp claim, using default 1 hour expiration');
+        const expiresAt = new Date(Date.now() + defaultExpiresIn * 1000);
+        return {
+          expiresAt: expiresAt.toISOString(),
+          expiresIn: defaultExpiresIn,
+        };
+      }
+
+      // Check if exp is in milliseconds (too large) instead of seconds
+      // JWT exp should be < 10^11 seconds (year 5138), > 10^10 is likely milliseconds
+      if (expClaim > 10000000000) {
+        console.warn('⚠️  exp claim appears to be in milliseconds, treating as invalid');
+        const expiresAt = new Date(Date.now() + defaultExpiresIn * 1000);
+        return {
+          expiresAt: expiresAt.toISOString(),
+          expiresIn: defaultExpiresIn,
+        };
+      }
+
+      // Safely convert to date, with bounds checking
+      const expirationDate = new Date(expClaim * 1000);
+
+      // Check if the date is valid
+      if (isNaN(expirationDate.getTime())) {
+        console.warn('⚠️  Invalid exp value, using default 1 hour expiration');
+        const fallbackDate = new Date(Date.now() + defaultExpiresIn * 1000);
+        return {
+          expiresAt: fallbackDate.toISOString(),
+          expiresIn: defaultExpiresIn,
+        };
+      }
+
+      const expiresIn = Math.max(0, expClaim - now);
+
+      console.log(`✅ Valid exp: ${expirationDate.toISOString()}`);
+
+      return {
+        expiresAt: expirationDate.toISOString(),
+        expiresIn,
+      };
+    } catch (error) {
+      console.warn('⚠️  Error parsing exp claim:', error, ', using default 1 hour expiration');
+      const expiresAt = new Date(Date.now() + 3600 * 1000);
+      return {
+        expiresAt: expiresAt.toISOString(),
+        expiresIn: 3600,
+      };
+    }
+  }
+
+  /**
    * Set token received from OAuth callback
    */
   resolveToken(token: string): void {
@@ -270,15 +331,16 @@ class AudiusAuthService {
       console.log(`   name: ${decoded.name}`);
       console.log(`   handle: ${decoded.handle}`);
       console.log(`   email: ${decoded.email}`);
-      console.log(`   exp: ${new Date(decoded.exp * 1000).toISOString()}`);
+      console.log(`   exp: ${decoded.exp}`);
+
+      // Safely parse expiration details
+      const { expiresAt, expiresIn } = this.getExpirationDetails(decoded.exp);
 
       const token: AudiusAuthToken = {
         accessToken: jwtToken,
         tokenType: 'Bearer',
-        expiresIn: decoded.exp ? decoded.exp - Math.floor(Date.now() / 1000) : 3600,
-        expiresAt: decoded.exp
-          ? new Date(decoded.exp * 1000).toISOString()
-          : new Date(Date.now() + 3600 * 1000).toISOString(),
+        expiresIn,
+        expiresAt,
       };
 
       await this.storeToken(token);
