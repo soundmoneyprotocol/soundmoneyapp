@@ -4,7 +4,11 @@ import { supabaseAuthService, User } from '../services/supabaseAuthService';
 import { sessionManagementService } from '../services/sessionManagementService';
 import { audiusOAuthIntegrationService, AudiusOAuthProfile } from '../services/audiusOAuthIntegration';
 import { audiusAuthService } from '../services/audiusAuthService';
+import { spotifyOAuthIntegrationService, SpotifyOAuthProfile } from '../services/spotifyOAuthIntegration';
+import { spotifyOAuthService } from '../services/spotifyOAuthService';
 import { soundmoneyOAuthService, SoundMoneyOAuthProfile } from '../services/soundmoneyOAuthService';
+import { supabase } from '../services/supabaseService';
+import { navigateToAccountAfterAuth } from '../navigation/RootNavigator';
 
 export interface AuthContextType {
   user: User | null;
@@ -15,10 +19,12 @@ export interface AuthContextType {
   signOut: () => Promise<void>;
   updateProfile: (updates: Partial<User>) => Promise<void>;
   error: string | null;
-  sessionExpiry?: number; // Minutes until session expires
+  clearError: () => void;
+  sessionExpiry?: number;
   rememberMe?: boolean;
   setRememberMe?: (remember: boolean) => void;
   audiusProfile?: AudiusOAuthProfile | null;
+  spotifyProfile?: SpotifyOAuthProfile | null;
   soundmoneyProfile?: SoundMoneyOAuthProfile | null;
 }
 
@@ -36,6 +42,16 @@ interface AuthProviderProps {
   children: ReactNode;
 }
 
+const generateSecurePassword = (): string => {
+  const chars =
+    'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*';
+  let password = '';
+  for (let i = 0; i < 32; i++) {
+    password += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return password;
+};
+
 export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -44,34 +60,62 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [sessionExpiry, setSessionExpiry] = useState<number | undefined>();
   const [rememberMe, setRememberMe] = useState(false);
   const [audiusProfile, setAudiusProfile] = useState<AudiusOAuthProfile | null>(null);
+  const [spotifyProfile, setSpotifyProfile] = useState<SpotifyOAuthProfile | null>(null);
   const [soundmoneyProfile, setSoundmoneyProfile] = useState<SoundMoneyOAuthProfile | null>(null);
   const appStateRef = React.useRef(AppState.currentState);
 
   useEffect(() => {
-    // Initialize Audius OAuth with Expo-compatible redirect URI
-    // Use exp://localhost for development, or set AUDIUS_REDIRECT_URI in env
+    // Initialize Audius OAuth - direct to audius.co with backend callback handler
     try {
-      const redirectUri = process.env.AUDIUS_REDIRECT_URI || 'exp://localhost/auth/audius';
+      const apiKey = process.env.EXPO_PUBLIC_AUDIUS_API_KEY;
+      const apiSecret = process.env.EXPO_PUBLIC_AUDIUS_API_SECRET_KEY;
+      const backendUrl = process.env.EXPO_PUBLIC_BACKEND_URL || 'https://sad-poets-cut.loca.lt';
+      const environment = (process.env.AUDIUS_ENVIRONMENT || 'production') as 'production' | 'staging';
+
+      // Redirect URI points to backend OAuth callback handler
+      const redirectUri = `${backendUrl}/api/oauth/audius/callback`;
 
       audiusAuthService.initialize({
-        clientId: process.env.AUDIUS_CLIENT_ID || '',
-        redirectUri,
-        scope: ['profile:read', 'profile:write'],
-        environment: (process.env.AUDIUS_ENVIRONMENT || 'production') as 'production' | 'staging',
+        apiKey: apiKey,
+        apiSecret: apiSecret,
+        redirectUri: redirectUri,
+        backendUrl: backendUrl,
+        scope: ['read'],
+        environment: environment,
       });
 
-      console.log(`✅ Audius OAuth initialized with redirect: ${redirectUri}`);
+      console.log(`✅ Audius OAuth initialized`);
+      console.log(`   Backend Callback: ${redirectUri}`);
     } catch (err) {
       console.warn('⚠️ Audius OAuth initialization warning:', err);
     }
 
-    // Initialize session management
-    sessionManagementService.startSessionValidation(5); // Check every 5 minutes
+    // Initialize Spotify OAuth - direct to accounts.spotify.com with backend callback handler
+    try {
+      const clientId = process.env.EXPO_PUBLIC_SPOTIFY_CLIENT_ID;
+      const clientSecret = process.env.EXPO_PUBLIC_SPOTIFY_CLIENT_SECRET;
+      const backendUrl = process.env.EXPO_PUBLIC_BACKEND_URL || 'https://sad-poets-cut.loca.lt';
 
-    // Restore session on app start
+      // Redirect URI points to backend OAuth callback handler
+      const redirectUri = `${backendUrl}/api/oauth/spotify/callback`;
+
+      spotifyOAuthService.initialize({
+        clientId: clientId,
+        clientSecret: clientSecret,
+        redirectUri: redirectUri,
+        backendUrl: backendUrl,
+        scope: ['user-read-private', 'user-read-email'],
+      });
+
+      console.log(`✅ Spotify OAuth initialized`);
+      console.log(`   Backend Callback: ${redirectUri}`);
+    } catch (err) {
+      console.warn('⚠️ Spotify OAuth initialization warning:', err);
+    }
+
+    sessionManagementService.startSessionValidation(5);
     restoreSession();
 
-    // Set up auth state listener
     const unsubscribe = supabaseAuthService.setupAuthStateListener((authUser) => {
       if (authUser) {
         setUser(authUser);
@@ -82,14 +126,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       }
     });
 
-    // Handle app state changes for session refresh
     const subscription = AppState.addEventListener('change', handleAppStateChange);
 
-    // Set up session expiry timer
     const expiryTimer = setInterval(async () => {
       const timeRemaining = await sessionManagementService.getTimeUntilExpiry();
       setSessionExpiry(timeRemaining || undefined);
-    }, 60000); // Check every minute
+    }, 60000);
 
     return () => {
       unsubscribe();
@@ -104,7 +146,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       appStateRef.current.match(/inactive|background/) &&
       nextAppState === 'active'
     ) {
-      // App has come to foreground - validate and restore session
       console.log('App coming to foreground - validating session...');
       await restoreSession();
     }
@@ -115,15 +156,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     try {
       setIsLoading(true);
 
-      // First, check if we have a valid stored session
       const storedSessionValid = await sessionManagementService.isSessionValid();
 
       if (storedSessionValid) {
-        // Session is still valid, retrieve it
         const sessionInfo = await sessionManagementService.getSessionInfo();
 
         if (sessionInfo) {
-          // Try to restore from backend
           const result = await supabaseAuthService.restoreSession();
 
           if (result.success && result.user) {
@@ -131,7 +169,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             setIsAuthenticated(true);
             setError(null);
 
-            // Update session expiry
             const timeRemaining = await sessionManagementService.getTimeUntilExpiry();
             setSessionExpiry(timeRemaining || undefined);
 
@@ -141,7 +178,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         }
       }
 
-      // Session not valid or couldn't be restored
       setUser(null);
       setIsAuthenticated(false);
       await sessionManagementService.clearSession();
@@ -171,7 +207,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         }
 
         if (result.user && result.session) {
-          // Store session using new session management service
           await sessionManagementService.storeSession(
             result.session.access_token,
             result.session.refresh_token || '',
@@ -180,7 +215,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             result.session.expires_in || 3600
           );
 
-          // Optionally store credentials if "Remember Me" is enabled
           if (rememberMe && data.rememberMe) {
             await sessionManagementService.storeCredentials(
               data.email,
@@ -191,18 +225,17 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           setUser(result.user);
           setIsAuthenticated(true);
 
-          // Update session expiry
           const timeRemaining = await sessionManagementService.getTimeUntilExpiry();
           setSessionExpiry(timeRemaining || undefined);
 
           console.log('✅ User signed in successfully');
         }
       } else if (method === 'audius') {
-        // Handle Audius OAuth
-        throw new Error('Use signUp() method for Audius OAuth');
+        throw new Error('Use signUp() method for Audius');
+      } else if (method === 'spotify') {
+        throw new Error('Use signUp() method for Spotify');
       } else if (method === 'soundmoney') {
-        // Handle SoundMoney OAuth
-        throw new Error('Use signUp() method for SoundMoney OAuth');
+        throw new Error('Use signUp() method for SoundMoney');
       } else {
         throw new Error(`Sign in method ${method} not implemented`);
       }
@@ -233,7 +266,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         }
 
         if (result.user && result.session) {
-          // Store session using new session management service
           await sessionManagementService.storeSession(
             result.session.access_token,
             result.session.refresh_token || '',
@@ -245,55 +277,112 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           setUser(result.user);
           setIsAuthenticated(true);
 
-          // Update session expiry
           const timeRemaining = await sessionManagementService.getTimeUntilExpiry();
           setSessionExpiry(timeRemaining || undefined);
 
           console.log('✅ User signed up successfully');
         }
       } else if (method === 'audius') {
-        // Handle Audius OAuth sign up
         console.log('🎵 Starting Audius OAuth sign up...');
 
-        const oauthResult = await audiusOAuthIntegrationService.signUpWithAudius();
+        // Check if token was provided (from modal extraction)
+        let oauthResult;
+        if (data?.token) {
+          console.log('🎵 Using provided token from WebView modal');
+          oauthResult = await audiusOAuthIntegrationService.signUpWithAudiusToken(data.token);
+        } else {
+          console.log('🎵 Initiating standard Audius OAuth flow');
+          oauthResult = await audiusOAuthIntegrationService.signUpWithAudius();
+        }
 
         if (!oauthResult.success) {
-          throw new Error(oauthResult.error || 'Audius OAuth failed');
+          if (oauthResult.error?.includes('cancelled')) {
+            setError('⚠️ Audius authentication was cancelled');
+            console.log('User cancelled Audius OAuth');
+          } else {
+            throw new Error(oauthResult.error || 'Audius OAuth failed');
+          }
+          return;
         }
 
         if (oauthResult.user) {
-          const appUser: User = {
-            id: oauthResult.user.id,
-            email: oauthResult.user.email,
-            name: oauthResult.user.name,
-            avatar: oauthResult.user.avatar,
-            provider: oauthResult.user.provider,
-            createdAt: oauthResult.user.createdAt,
-          };
+          const { data: { session } } = await supabase.auth.getSession();
 
-          // Store Audius OAuth token in session
-          if (oauthResult.token) {
+          if (session) {
             await sessionManagementService.storeSession(
-              oauthResult.token.accessToken,
-              oauthResult.token.refreshToken || '',
-              appUser.id,
-              appUser.email,
-              oauthResult.token.expiresIn || 3600
+              session.access_token,
+              session.refresh_token || '',
+              oauthResult.user.id,
+              oauthResult.user.email,
+              session.expires_in || 3600
             );
           }
 
-          setUser(appUser);
+          setUser(oauthResult.user);
           setIsAuthenticated(true);
           setAudiusProfile(oauthResult.profile || null);
 
-          // Update session expiry
           const timeRemaining = await sessionManagementService.getTimeUntilExpiry();
           setSessionExpiry(timeRemaining || undefined);
 
           console.log('✅ User signed up with Audius OAuth');
+          console.log(`   Name: ${oauthResult.profile?.name}`);
+
+          setTimeout(() => {
+            navigateToAccountAfterAuth();
+          }, 500);
+        }
+      } else if (method === 'spotify') {
+        console.log('🎵 Starting Spotify OAuth sign up...');
+
+        // Check if token was provided (from modal extraction)
+        let oauthResult;
+        if (data?.token) {
+          console.log('🎵 Using provided token from WebView modal');
+          oauthResult = await spotifyOAuthIntegrationService.signUpWithSpotifyToken(data.token);
+        } else {
+          console.log('🎵 Initiating standard Spotify OAuth flow');
+          oauthResult = await spotifyOAuthIntegrationService.signUpWithSpotify();
+        }
+
+        if (!oauthResult.success) {
+          if (oauthResult.error?.includes('cancelled')) {
+            setError('⚠️ Spotify authentication was cancelled');
+            console.log('User cancelled Spotify OAuth');
+          } else {
+            throw new Error(oauthResult.error || 'Spotify OAuth failed');
+          }
+          return;
+        }
+
+        if (oauthResult.user) {
+          const { data: { session } } = await supabase.auth.getSession();
+
+          if (session) {
+            await sessionManagementService.storeSession(
+              session.access_token,
+              session.refresh_token || '',
+              oauthResult.user.id,
+              oauthResult.user.email,
+              session.expires_in || 3600
+            );
+          }
+
+          setUser(oauthResult.user);
+          setIsAuthenticated(true);
+          setSpotifyProfile(oauthResult.profile || null);
+
+          const timeRemaining = await sessionManagementService.getTimeUntilExpiry();
+          setSessionExpiry(timeRemaining || undefined);
+
+          console.log('✅ User signed up with Spotify OAuth');
+          console.log(`   Name: ${oauthResult.profile?.name}`);
+
+          setTimeout(() => {
+            navigateToAccountAfterAuth();
+          }, 500);
         }
       } else if (method === 'soundmoney') {
-        // Handle SoundMoney OAuth sign up using Supabase
         console.log('💰 Starting SoundMoney OAuth sign up...');
 
         const oauthResult = await soundmoneyOAuthService.signUpWithSoundMoney();
@@ -312,8 +401,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             createdAt: oauthResult.user.created_at,
           };
 
-          // Get or create access token from Supabase session
-          const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+          const { data: { session } } = await supabase.auth.getSession();
 
           if (session) {
             await sessionManagementService.storeSession(
@@ -329,14 +417,15 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           setIsAuthenticated(true);
           setSoundmoneyProfile(oauthResult.profile || undefined);
 
-          // Update session expiry
           const timeRemaining = await sessionManagementService.getTimeUntilExpiry();
           setSessionExpiry(timeRemaining || undefined);
 
           console.log('✅ User signed up with SoundMoney OAuth');
         }
       } else {
-        throw new Error(`OAuth method ${method} not implemented`);
+        throw new Error(
+          `OAuth method '${method}' not implemented. Available: email, audius, spotify, soundmoney`
+        );
       }
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Sign up failed';
@@ -353,24 +442,24 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     setError(null);
 
     try {
-      // Sign out from Supabase
       const result = await supabaseAuthService.signOut();
 
       if (!result.success) {
         throw new Error(result.error || 'Failed to sign out');
       }
 
-      // Clear Audius OAuth if logged in via Audius
       if (user?.provider === 'audius') {
         await audiusOAuthIntegrationService.logout();
       }
 
-      // Clear SoundMoney OAuth if logged in via SoundMoney
+      if (user?.provider === 'spotify') {
+        await spotifyOAuthIntegrationService.logout();
+      }
+
       if (user?.provider === 'soundmoney') {
         await soundmoneyOAuthService.logout();
       }
 
-      // Clear session from storage
       await sessionManagementService.clearSession();
       await sessionManagementService.clearCredentials();
 
@@ -378,6 +467,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       setIsAuthenticated(false);
       setSessionExpiry(undefined);
       setAudiusProfile(null);
+      setSpotifyProfile(null);
       setSoundmoneyProfile(null);
 
       console.log('✅ User signed out successfully');
@@ -416,6 +506,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   };
 
+  const clearError = () => {
+    setError(null);
+  };
+
   const contextValue: AuthContextType = {
     user,
     isLoading,
@@ -425,10 +519,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     signOut,
     updateProfile,
     error,
+    clearError,
     sessionExpiry,
     rememberMe,
     setRememberMe,
     audiusProfile,
+    spotifyProfile,
     soundmoneyProfile,
   };
 

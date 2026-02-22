@@ -13,6 +13,9 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors, typography } from '../theme/colors';
 import { Button } from '../components/Button';
+import { AudiusOAuthModal } from '../components/AudiusOAuthModal';
+import { useAudiusOAuth } from '../hooks/useAudiusOAuth';
+import { useSpotifyOAuth } from '../hooks/useSpotifyOAuth';
 
 interface SignUpScreenProps {
   onSignUp: (method: string, data?: any) => void;
@@ -30,6 +33,8 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const { isOAuthModalVisible: isAudiusModalVisible, oauthUrl: audiusUrl, showOAuthModal: showAudiusModal, hideOAuthModal: hideAudiusModal, handleTokenReceived: handleAudiusToken } = useAudiusOAuth();
+  const { isOAuthModalVisible: isSpotifyModalVisible, oauthUrl: spotifyUrl, showOAuthModal: showSpotifyModal, hideOAuthModal: hideSpotifyModal, handleTokenReceived: handleSpotifyToken } = useSpotifyOAuth();
 
   const handleEmailSignUp = async () => {
     if (!name || !email || !password || !confirmPassword) {
@@ -59,6 +64,16 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
   };
 
   const handleSocialSignUp = async (provider: string) => {
+    if (provider === 'audius') {
+      showAudiusModal();
+      return;
+    }
+
+    if (provider === 'spotify') {
+      showSpotifyModal();
+      return;
+    }
+
     setIsLoading(true);
     try {
       await onSignUp(provider);
@@ -67,6 +82,22 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleAudiusOAuthToken = (token: string) => {
+    console.log('✅ Audius OAuth token received');
+    // Pass token directly to onSignUp - don't call handleAudiusToken separately
+    // The modal will close and handleTokenReceived will be called, which resolves the token
+    // But we also need to pass the token to onSignUp for direct processing
+    handleAudiusToken(token);
+    onSignUp('audius', { token });
+  };
+
+  const handleSpotifyOAuthToken = (token: string) => {
+    console.log('✅ Spotify OAuth token received');
+    // Pass token directly to onSignUp
+    handleSpotifyToken(token);
+    onSignUp('spotify', { token });
   };
 
   return (
@@ -101,13 +132,18 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
                 <Text style={styles.audiusButtonText}>🎵 Continue with Audius</Text>
               </Pressable>
 
-              <SocialButton
-                icon="🎵"
-                title="Continue with Spotify"
+              <Pressable
                 onPress={() => handleSocialSignUp('spotify')}
                 disabled={isLoading}
-                style={styles.spotifyButton}
-              />
+                style={({ pressed }) => [
+                  styles.spotifyButton,
+                  pressed && styles.spotifyButtonPressed,
+                  isLoading && styles.disabledButton,
+                ]}
+              >
+                <Text style={styles.spotifyButtonText}>🎵 Continue with Spotify</Text>
+              </Pressable>
+
               <SocialButton
                 icon="🍎"
                 title="Continue with Apple"
@@ -232,6 +268,24 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
           </View>
         </ScrollView>
       </LinearGradient>
+
+      {audiusUrl && (
+        <AudiusOAuthModal
+          visible={isAudiusModalVisible}
+          authUrl={audiusUrl}
+          onTokenReceived={handleAudiusOAuthToken}
+          onCancel={hideAudiusModal}
+        />
+      )}
+
+      {spotifyUrl && (
+        <AudiusOAuthModal
+          visible={isSpotifyModalVisible}
+          authUrl={spotifyUrl}
+          onTokenReceived={handleSpotifyOAuthToken}
+          onCancel={hideSpotifyModal}
+        />
+      )}
     </SafeAreaView>
   );
 };
@@ -326,7 +380,24 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontSize: 16,
     textAlign: 'center',
-    fontFamily: 'Helvetica, Arial, sans-serif',
+  },
+  spotifyButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#1DB954',
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 0,
+  },
+  spotifyButtonPressed: {
+    backgroundColor: '#1aa34a',
+  },
+  spotifyButtonText: {
+    color: '#ffffff',
+    fontWeight: '700',
+    fontSize: 16,
+    textAlign: 'center',
   },
   socialButton: {
     flexDirection: 'row',
@@ -347,10 +418,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     flex: 1,
     textAlign: 'center',
-  },
-  spotifyButton: {
-    backgroundColor: '#1DB954',
-    borderColor: '#1DB954',
   },
   appleButton: {
     backgroundColor: '#000000',

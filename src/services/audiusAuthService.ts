@@ -1,11 +1,10 @@
 /**
  * Audius OAuth Authentication Service
  *
- * Implements "Log in with Audius" using the postMessage redirect flow
- * Reference: https://docs.audius.org/developers/guides/log-in-with-audius/
+ * Implements Audius OAuth with direct redirect to audius.co
+ * Backend at localtunnel URL handles OAuth callback and token exchange
  */
 
-import * as WebBrowser from 'expo-web-browser';
 import * as SecureStore from 'expo-secure-store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -38,18 +37,21 @@ export interface AudiusAuthResult {
 }
 
 export interface AudiusOAuthConfig {
-  clientId: string;
-  redirectUri: string;
+  clientId?: string;
+  redirectUri?: string;
+  apiKey?: string;
+  apiSecret?: string;
   scope: string[];
   environment: 'production' | 'staging';
+  backendUrl?: string;
 }
 
 class AudiusAuthService {
   private config: AudiusOAuthConfig | null = null;
-  private authCodeListener: ((code: string) => void) | null = null;
   private currentUser: AudiusUser | null = null;
+  private tokenResolve: ((token: string) => void) | null = null;
+  private tokenReject: ((error: Error) => void) | null = null;
 
-  // OAuth endpoints
   private readonly AUDIUS_AUTH_URLS = {
     production: 'https://audius.co',
     staging: 'https://staging.audius.co',
@@ -67,30 +69,43 @@ class AudiusAuthService {
     this.config = config;
     console.log('✅ Audius OAuth initialized');
     console.log(`   Environment: ${config.environment}`);
-    console.log(`   Client ID: ${config.clientId}`);
+    console.log(`   API Key: ${config.apiKey ? '✓ Set' : '✗ Missing'}`);
+    console.log(`   Backend URL: ${config.backendUrl}`);
     console.log(`   Redirect URI: ${config.redirectUri}`);
     console.log(`   Scopes: ${config.scope.join(', ')}`);
   }
 
   /**
-   * Get OAuth authorization URL
+   * Get OAuth authorization URL - direct to audius.co
    */
-  getAuthorizationUrl(): string {
+  private getAuthorizationUrl(): string {
     if (!this.config) {
       throw new Error('Audius OAuth not initialized');
     }
 
-    const baseUrl = this.AUDIUS_AUTH_URLS[this.config.environment];
-    const params = new URLSearchParams({
-      client_id: this.config.clientId,
-      response_type: 'code',
-      redirect_uri: this.config.redirectUri,
-      scope: this.config.scope.join(' '),
-      state: this.generateState(),
-    });
+    if (!this.config.apiKey) {
+      throw new Error('Audius API Key not configured');
+    }
 
-    const url = `${baseUrl}/oauth/authorize?${params.toString()}`;
-    console.log('🔐 Generated Audius OAuth URL');
+    if (!this.config.redirectUri) {
+      throw new Error('Audius Redirect URI not configured');
+    }
+
+    const baseUrl = this.AUDIUS_AUTH_URLS[this.config.environment];
+    const state = this.generateState();
+    const scope = this.config.scope.join(' ');
+
+    console.log('🔐 Building Audius OAuth URL:');
+    console.log(`   Base URL: ${baseUrl}`);
+    console.log(`   Scope: "${scope}"`);
+    console.log(`   Redirect URI: ${this.config.redirectUri}`);
+
+    // Direct to audius.co OAuth endpoint
+    const url = `${baseUrl}/oauth/auth?api_key=${encodeURIComponent(this.config.apiKey)}&redirect_uri=${encodeURIComponent(this.config.redirectUri)}&scope=${encodeURIComponent(scope)}&state=${encodeURIComponent(state)}&display=popup`;
+
+    console.log('🔐 Generated Audius OAuth URL:');
+    console.log(`   ${url.substring(0, 100)}...`);
+
     return url;
   }
 
@@ -99,7 +114,6 @@ class AudiusAuthService {
    */
   private generateState(): string {
     const state = Math.random().toString(36).substring(7) + Date.now();
-    // Store state for verification
     SecureStore.setItemAsync('audius_oauth_state', state).catch(err =>
       console.error('Failed to store OAuth state:', err)
     );
@@ -120,9 +134,67 @@ class AudiusAuthService {
   }
 
   /**
+   * Decode JWT without external library
+   */
+  private decodeJWT(token: string): any {
+    try {
+      const parts = token.split('.');
+      if (parts.length !== 3) {
+        throw new Error('Invalid JWT token');
+      }
+
+      const payload = parts[1];
+      const padded = payload + '='.repeat((4 - (payload.length % 4)) % 4);
+      const decoded = atob(padded);
+      return JSON.parse(decoded);
+    } catch (error) {
+      console.error('Failed to decode JWT:', error);
+      return null;
+    }
+  }
+
+  /**
+   * Set token received from OAuth callback
+   */
+  resolveToken(token: string): void {
+    if (this.tokenResolve) {
+      this.tokenResolve(token);
+      this.tokenResolve = null;
+    }
+  }
+
+  /**
+   * Cancel token waiting
+   */
+  rejectToken(error: Error): void {
+    if (this.tokenReject) {
+      this.tokenReject(error);
+      this.tokenReject = null;
+    }
+  }
+
+  /**
+   * Wait for token from backend callback
+   */
+  private waitForToken(): Promise<string> {
+    return new Promise((resolve, reject) => {
+      this.tokenResolve = resolve;
+      this.tokenReject = reject;
+
+      setTimeout(() => {
+        if (this.tokenResolve) {
+          reject(new Error('OAuth token timeout'));
+          this.tokenResolve = null;
+          this.tokenReject = null;
+        }
+      }, 5 * 60 * 1000);
+    });
+  }
+
+  /**
    * Initiate OAuth login flow
    */
-  async initiateLogin(): Promise<AudiusAuthResult> {
+  async initiateLogin(appOrigin: string = 'soundmoneyapp://auth'): Promise<AudiusAuthResult> {
     try {
       if (!this.config) {
         return {
@@ -135,45 +207,15 @@ class AudiusAuthService {
 
       console.log('🚀 Opening Audius OAuth login...');
 
-      // Open browser for OAuth
-      const result = await WebBrowser.openAuthSessionAsync(
-        authUrl,
-        this.config.redirectUri
-      );
-
-      if (result.type === 'success') {
-        const url = result.url;
-        const urlObj = new URL(url);
-        const code = urlObj.searchParams.get('code');
-        const state = urlObj.searchParams.get('state');
-
-        if (!code) {
-          return {
-            success: false,
-            error: 'No authorization code received',
-          };
-        }
-
-        // Verify state
-        const stateValid = await this.verifyState(state || '');
-        if (!stateValid) {
-          return {
-            success: false,
-            error: 'OAuth state mismatch - possible CSRF attack',
-          };
-        }
-
-        // Exchange code for token
-        return await this.exchangeCodeForToken(code);
-      } else if (result.type === 'cancel') {
+      try {
+        const token = await this.waitForToken();
+        console.log('✅ Received access token from Audius');
+        return await this.processAudiusToken(token);
+      } catch (err) {
+        console.error('❌ OAuth token error:', err);
         return {
           success: false,
-          error: 'User cancelled OAuth login',
-        };
-      } else {
-        return {
-          success: false,
-          error: 'OAuth login failed',
+          error: err instanceof Error ? err.message : 'Failed to receive token',
         };
       }
     } catch (error) {
@@ -186,58 +228,49 @@ class AudiusAuthService {
   }
 
   /**
-   * Exchange authorization code for access token
+   * Get the OAuth URL to display in WebView
    */
-  private async exchangeCodeForToken(code: string): Promise<AudiusAuthResult> {
+  getOAuthUrl(appOrigin: string = 'soundmoneyapp://auth'): string {
+    return this.getAuthorizationUrl();
+  }
+
+  /**
+   * Process an already-extracted JWT token (from WebView modal)
+   * This is called when the token has already been obtained from the modal
+   */
+  async processTokenAndFetchUser(jwtToken: string): Promise<AudiusAuthResult> {
+    console.log('🎵 Processing Audius token (from WebView modal)...');
+    return await this.processAudiusToken(jwtToken);
+  }
+
+  /**
+   * Process the JWT token received from backend
+   */
+  private async processAudiusToken(jwtToken: string): Promise<AudiusAuthResult> {
     try {
-      if (!this.config) {
+      console.log('🔍 Processing Audius JWT token...');
+
+      const decoded = this.decodeJWT(jwtToken);
+
+      if (!decoded) {
         return {
           success: false,
-          error: 'Audius OAuth not initialized',
+          error: 'Failed to decode JWT token',
         };
       }
-
-      const baseUrl = this.AUDIUS_AUTH_URLS[this.config.environment];
-
-      console.log('🔄 Exchanging authorization code for token...');
-
-      const response = await fetch(`${baseUrl}/oauth/token`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          client_id: this.config.clientId,
-          code,
-          grant_type: 'authorization_code',
-          redirect_uri: this.config.redirectUri,
-        }),
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        return {
-          success: false,
-          error: errorData.error_description || 'Failed to exchange code for token',
-        };
-      }
-
-      const data = await response.json();
 
       const token: AudiusAuthToken = {
-        accessToken: data.access_token,
-        refreshToken: data.refresh_token,
-        expiresIn: data.expires_in,
-        expiresAt: data.expires_in
-          ? new Date(Date.now() + data.expires_in * 1000).toISOString()
-          : undefined,
-        tokenType: data.token_type || 'Bearer',
+        accessToken: jwtToken,
+        tokenType: 'Bearer',
+        expiresIn: decoded.exp ? decoded.exp - Math.floor(Date.now() / 1000) : 3600,
+        expiresAt: decoded.exp
+          ? new Date(decoded.exp * 1000).toISOString()
+          : new Date(Date.now() + 3600 * 1000).toISOString(),
       };
 
-      // Store token securely
       await this.storeToken(token);
+      console.log('✅ JWT token stored securely');
 
-      // Fetch user profile
       const userResult = await this.fetchUserProfile(token);
 
       if (!userResult.success || !userResult.user) {
@@ -258,10 +291,10 @@ class AudiusAuthService {
         token,
       };
     } catch (error) {
-      console.error('❌ Failed to exchange code for token:', error);
+      console.error('❌ Failed to process JWT token:', error);
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Token exchange failed',
+        error: error instanceof Error ? error.message : 'Failed to process token',
       };
     }
   }
@@ -280,7 +313,7 @@ class AudiusAuthService {
 
       const apiUrl = this.AUDIUS_API_URLS[this.config.environment];
 
-      console.log('👤 Fetching user profile...');
+      console.log('👤 Fetching user profile from Audius API...');
 
       const response = await fetch(`${apiUrl}/users/me`, {
         headers: {
@@ -289,6 +322,7 @@ class AudiusAuthService {
       });
 
       if (!response.ok) {
+        console.error('Failed to fetch user profile:', response.status);
         return {
           success: false,
           error: 'Failed to fetch user profile',
@@ -310,7 +344,7 @@ class AudiusAuthService {
         playlistCount: data.playlist_count || 0,
       };
 
-      console.log('✅ User profile fetched');
+      console.log('✅ User profile fetched successfully');
       return {
         success: true,
         user,
@@ -334,7 +368,7 @@ class AudiusAuthService {
         expiresAt: token.expiresAt,
         tokenType: token.tokenType,
       }));
-      console.log('✅ OAuth token stored securely');
+      console.log('✅ Audius OAuth token stored securely');
     } catch (error) {
       console.error('Failed to store OAuth token:', error);
     }
@@ -377,78 +411,6 @@ class AudiusAuthService {
   }
 
   /**
-   * Refresh OAuth token
-   */
-  async refreshToken(): Promise<AudiusAuthResult> {
-    try {
-      if (!this.config) {
-        return {
-          success: false,
-          error: 'Audius OAuth not initialized',
-        };
-      }
-
-      const token = await this.getStoredToken();
-
-      if (!token || !token.refreshToken) {
-        return {
-          success: false,
-          error: 'No refresh token available',
-        };
-      }
-
-      const baseUrl = this.AUDIUS_AUTH_URLS[this.config.environment];
-
-      console.log('🔄 Refreshing Audius OAuth token...');
-
-      const response = await fetch(`${baseUrl}/oauth/token`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          client_id: this.config.clientId,
-          grant_type: 'refresh_token',
-          refresh_token: token.refreshToken,
-        }),
-      });
-
-      if (!response.ok) {
-        return {
-          success: false,
-          error: 'Failed to refresh token',
-        };
-      }
-
-      const data = await response.json();
-
-      const newToken: AudiusAuthToken = {
-        accessToken: data.access_token,
-        refreshToken: data.refresh_token || token.refreshToken,
-        expiresIn: data.expires_in,
-        expiresAt: data.expires_in
-          ? new Date(Date.now() + data.expires_in * 1000).toISOString()
-          : undefined,
-        tokenType: data.token_type || 'Bearer',
-      };
-
-      await this.storeToken(newToken);
-
-      console.log('✅ Audius OAuth token refreshed');
-      return {
-        success: true,
-        token: newToken,
-      };
-    } catch (error) {
-      console.error('❌ Failed to refresh token:', error);
-      return {
-        success: false,
-        error: error instanceof Error ? error.message : 'Token refresh failed',
-      };
-    }
-  }
-
-  /**
    * Get current authenticated user
    */
   async getCurrentUser(): Promise<AudiusUser | null> {
@@ -464,15 +426,10 @@ class AudiusAuthService {
 
       const isValid = await this.isTokenValid();
       if (!isValid) {
-        const refreshResult = await this.refreshToken();
-        if (!refreshResult.success || !refreshResult.token) {
-          return null;
-        }
+        return null;
       }
 
-      const userResult = await this.fetchUserProfile(
-        token || (await this.getStoredToken())!
-      );
+      const userResult = await this.fetchUserProfile(token);
 
       if (userResult.success && userResult.user) {
         this.currentUser = userResult.user;
@@ -502,7 +459,7 @@ class AudiusAuthService {
   }
 
   /**
-   * Check if user is authenticated with Audius
+   * Check if user is authenticated
    */
   async isAuthenticated(): Promise<boolean> {
     try {
@@ -511,13 +468,7 @@ class AudiusAuthService {
         return false;
       }
 
-      const isValid = await this.isTokenValid();
-      if (!isValid) {
-        const refreshResult = await this.refreshToken();
-        return refreshResult.success;
-      }
-
-      return true;
+      return await this.isTokenValid();
     } catch (error) {
       console.error('Failed to check Audius authentication:', error);
       return false;
@@ -532,38 +483,6 @@ class AudiusAuthService {
   }
 
   /**
-   * Get OAuth token metadata
-   */
-  async getTokenMetadata(): Promise<{
-    hasToken: boolean;
-    isValid: boolean;
-    expiresAt?: string;
-    tokenType?: string;
-  } | null> {
-    try {
-      const token = await this.getStoredToken();
-      if (!token) {
-        return {
-          hasToken: false,
-          isValid: false,
-        };
-      }
-
-      const isValid = await this.isTokenValid();
-
-      return {
-        hasToken: true,
-        isValid,
-        expiresAt: token.expiresAt,
-        tokenType: token.tokenType,
-      };
-    } catch (error) {
-      console.error('Failed to get token metadata:', error);
-      return null;
-    }
-  }
-
-  /**
    * Get authorization header for API calls
    */
   async getAuthorizationHeader(): Promise<string | null> {
@@ -575,18 +494,10 @@ class AudiusAuthService {
 
       const isValid = await this.isTokenValid();
       if (!isValid) {
-        const refreshResult = await this.refreshToken();
-        if (!refreshResult.success || !refreshResult.token) {
-          return null;
-        }
-      }
-
-      const currentToken = await this.getStoredToken();
-      if (!currentToken) {
         return null;
       }
 
-      return `${currentToken.tokenType} ${currentToken.accessToken}`;
+      return `${token.tokenType} ${token.accessToken}`;
     } catch (error) {
       console.error('Failed to get authorization header:', error);
       return null;

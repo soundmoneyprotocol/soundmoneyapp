@@ -1,8 +1,8 @@
 /**
- * Audius OAuth Integration Service
+ * Audius OAuth Integration Service - WebView postMessage Approach
  *
- * Bridges Audius OAuth with app authentication and user profiles
- * Allows users to sign in with Audius and sync profile data
+ * Bridges Audius OAuth (WebView postMessage) with Supabase authentication
+ * JWT token received from Audius used to authenticate with Supabase
  */
 
 import { User } from './supabaseAuthService';
@@ -32,14 +32,73 @@ export interface SignUpWithAudiusResult {
 
 class AudiusOAuthIntegrationService {
   /**
-   * Sign up or log in with Audius OAuth
+   * Sign up with Audius OAuth token (already extracted from modal)
+   * This is called when the token has already been obtained from the WebView modal
+   */
+  async signUpWithAudiusToken(token: string): Promise<SignUpWithAudiusResult> {
+    try {
+      console.log('🎵 Processing Audius OAuth token (from modal)...');
+
+      // Process the token and fetch user profile directly
+      const authResult = await audiusAuthService.processTokenAndFetchUser(token);
+
+      if (!authResult.success || !authResult.user) {
+        return {
+          success: false,
+          error: authResult.error || 'Failed to process Audius token',
+        };
+      }
+
+      const audiusUser = authResult.user;
+
+      console.log(`✅ Audius OAuth successful for @${audiusUser.handle}`);
+
+      // Create or link user in Supabase
+      const appUser = await this.getOrCreateAudiusUser(audiusUser);
+
+      if (!appUser) {
+        return {
+          success: false,
+          error: 'Failed to create user account',
+        };
+      }
+
+      const profile: AudiusOAuthProfile = {
+        userId: audiusUser.userId,
+        email: audiusUser.email,
+        name: audiusUser.name,
+        handle: audiusUser.handle,
+        profileImageUrl: audiusUser.profileImageUrl,
+        provider: 'audius',
+        lastSyncedAt: new Date().toISOString(),
+        audiusFollowers: audiusUser.followerCount,
+        audiusTracks: audiusUser.trackCount,
+      };
+
+      return {
+        success: true,
+        user: appUser,
+        profile,
+        token: authResult.token,
+      };
+    } catch (error) {
+      console.error('❌ Audius OAuth token processing failed:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to process token',
+      };
+    }
+  }
+
+  /**
+   * Sign up or log in with Audius OAuth (WebView postMessage)
    */
   async signUpWithAudius(): Promise<SignUpWithAudiusResult> {
     try {
-      console.log('🎵 Starting Audius OAuth login...');
+      console.log('🎵 Starting Audius OAuth login (WebView postMessage)...');
 
-      // Initiate OAuth flow
-      const authResult = await audiusAuthService.initiateLogin();
+      // Initiate OAuth flow - opens WebView with postMessage listener
+      const authResult = await audiusAuthService.initiateLogin('soundmoneyapp://auth/audius');
 
       if (!authResult.success || !authResult.user) {
         return {
@@ -52,21 +111,31 @@ class AudiusOAuthIntegrationService {
 
       console.log(`✅ Audius OAuth successful for @${audiusUser.handle}`);
 
-      // Check if user exists in app
-      const existingUser = await this.getOrCreateAudiusUser(audiusUser);
+      // Create or link user in Supabase
+      const appUser = await this.getOrCreateAudiusUser(audiusUser);
 
-      if (!existingUser) {
+      if (!appUser) {
         return {
           success: false,
           error: 'Failed to create user account',
         };
       }
 
-      const profile = await this.getAudiusProfile(audiusUser.userId);
+      const profile: AudiusOAuthProfile = {
+        userId: audiusUser.userId,
+        email: audiusUser.email,
+        name: audiusUser.name,
+        handle: audiusUser.handle,
+        profileImageUrl: audiusUser.profileImageUrl,
+        provider: 'audius',
+        lastSyncedAt: new Date().toISOString(),
+        audiusFollowers: audiusUser.followerCount,
+        audiusTracks: audiusUser.trackCount,
+      };
 
       return {
         success: true,
-        user: existingUser,
+        user: appUser,
         profile,
         token: authResult.token,
       };
@@ -80,25 +149,27 @@ class AudiusOAuthIntegrationService {
   }
 
   /**
-   * Get or create user from Audius profile
+   * Get or create Supabase user from Audius profile
    */
   private async getOrCreateAudiusUser(
     audiusUser: AudiusUser
   ): Promise<User | null> {
     try {
-      // Check if user exists
-      const { data: existingUser, error: fetchError } = await supabase
+      const email = audiusUser.email || `${audiusUser.handle}@audius.co`;
+
+      // Check if user already exists by Audius handle
+      const { data: existingUser } = await supabase
         .from('user_profiles')
         .select('*')
         .eq('handle', audiusUser.handle)
         .eq('provider', 'audius')
         .single();
 
-      if (existingUser && !fetchError) {
-        console.log('✅ Found existing Audius user');
+      if (existingUser) {
+        console.log('✅ Found existing Audius user in Supabase');
         return {
           id: existingUser.user_id,
-          email: existingUser.email || audiusUser.email,
+          email: existingUser.email || email,
           name: existingUser.name,
           avatar: existingUser.avatar_url,
           provider: 'audius',
@@ -106,19 +177,56 @@ class AudiusOAuthIntegrationService {
         };
       }
 
-      // Create new user
-      console.log('📝 Creating new Audius user account...');
+      // Get current Supabase user
+      const { data: { user: currentUser } } = await supabase.auth.getUser();
 
-      // Use Supabase Auth for user creation
+      if (currentUser) {
+        // User already authenticated - link Audius to existing account
+        console.log('📝 Linking Audius profile to existing account...');
+
+        const { error: updateError } = await supabase
+          .from('user_profiles')
+          .upsert(
+            {
+              user_id: currentUser.id,
+              email: currentUser.email,
+              name: audiusUser.name,
+              handle: audiusUser.handle,
+              avatar_url: audiusUser.profileImageUrl,
+              provider: 'audius',
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: 'user_id' }
+          );
+
+        if (updateError) {
+          console.error('Failed to link Audius profile:', updateError);
+          return null;
+        }
+
+        return {
+          id: currentUser.id,
+          email: currentUser.email || email,
+          name: audiusUser.name,
+          avatar: audiusUser.profileImageUrl,
+          provider: 'audius',
+          createdAt: currentUser.created_at,
+        };
+      }
+
+      // Create new Supabase user with Audius profile
+      console.log('📝 Creating new user from Audius profile...');
+
       const { data: authData, error: authError } = await supabase.auth.signUp({
-        email: audiusUser.email || `${audiusUser.handle}@audius.co`,
-        password: this.generateSecurePassword(), // Use strong random password
+        email: email,
+        password: this.generateSecurePassword(),
         options: {
           data: {
             name: audiusUser.name,
             handle: audiusUser.handle,
             provider: 'audius',
           },
+          skipEmailConfirmation: true,
         },
       });
 
@@ -127,35 +235,39 @@ class AudiusOAuthIntegrationService {
         return null;
       }
 
+      // Add delay to prevent rate limiting
+      await this.delay(800);
+
       // Create user profile
       const { error: profileError } = await supabase
         .from('user_profiles')
-        .insert([
+        .upsert(
           {
             user_id: authData.user.id,
-            email: audiusUser.email || `${audiusUser.handle}@audius.co`,
+            email: email,
             name: audiusUser.name,
             handle: audiusUser.handle,
             avatar_url: audiusUser.profileImageUrl,
             provider: 'audius',
             created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
           },
-        ]);
+          { onConflict: 'user_id' }
+        );
 
       if (profileError) {
-        console.error('Failed to create user profile:', profileError);
-        return null;
+        console.warn('Profile creation warning:', profileError);
       }
 
-      console.log('✅ Audius user account created');
+      console.log('✅ Audius user account created in Supabase');
 
       return {
         id: authData.user.id,
-        email: audiusUser.email || `${audiusUser.handle}@audius.co`,
+        email: email,
         name: audiusUser.name,
         avatar: audiusUser.profileImageUrl,
         provider: 'audius',
-        createdAt: new Date().toISOString(),
+        createdAt: authData.user.created_at,
       };
     } catch (error) {
       console.error('Failed to get or create Audius user:', error);
@@ -192,7 +304,7 @@ class AudiusOAuthIntegrationService {
   }
 
   /**
-   * Sync Audius profile to app user profile
+   * Sync Audius profile to Supabase
    */
   async syncAudiusProfile(userId: string): Promise<boolean> {
     try {
@@ -204,31 +316,22 @@ class AudiusOAuthIntegrationService {
         return false;
       }
 
-      // Update user profile
       const { error } = await supabase
         .from('user_profiles')
-        .update({
-          name: audiusUser.name,
-          avatar_url: audiusUser.profileImageUrl,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('user_id', userId);
+        .upsert(
+          {
+            user_id: userId,
+            name: audiusUser.name,
+            avatar_url: audiusUser.profileImageUrl,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'user_id' }
+        );
 
       if (error) {
         console.error('Failed to sync profile:', error);
         return false;
       }
-
-      // Store sync metadata
-      await SecureStore.setItemAsync(
-        `audius_profile_sync_${userId}`,
-        JSON.stringify({
-          syncedAt: new Date().toISOString(),
-          audiusHandle: audiusUser.handle,
-          audiusFollowers: audiusUser.followerCount,
-          audiusTracks: audiusUser.trackCount,
-        })
-      );
 
       console.log('✅ Audius profile synced');
       return true;
@@ -245,7 +348,7 @@ class AudiusOAuthIntegrationService {
     try {
       console.log('🔗 Linking Audius account...');
 
-      const authResult = await audiusAuthService.initiateLogin();
+      const authResult = await audiusAuthService.initiateLogin('soundmoneyapp://auth/audius');
 
       if (!authResult.success || !authResult.user) {
         console.error('Audius OAuth failed:', authResult.error);
@@ -254,15 +357,17 @@ class AudiusOAuthIntegrationService {
 
       const audiusUser = authResult.user;
 
-      // Update user profile with Audius info
       const { error } = await supabase
         .from('user_profiles')
-        .update({
-          handle: audiusUser.handle,
-          avatar_url: audiusUser.profileImageUrl,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('user_id', userId);
+        .upsert(
+          {
+            user_id: userId,
+            handle: audiusUser.handle,
+            avatar_url: audiusUser.profileImageUrl,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'user_id' }
+        );
 
       if (error) {
         console.error('Failed to link Audius account:', error);
@@ -286,7 +391,6 @@ class AudiusOAuthIntegrationService {
     try {
       console.log('🔓 Unlinking Audius account...');
 
-      // Clear Audius handle and sync metadata
       const { error } = await supabase
         .from('user_profiles')
         .update({
@@ -316,13 +420,13 @@ class AudiusOAuthIntegrationService {
    */
   async hasLinkedAudius(userId: string): Promise<boolean> {
     try {
-      const { data, error } = await supabase
+      const { data } = await supabase
         .from('user_profiles')
         .select('handle, provider')
         .eq('user_id', userId)
         .single();
 
-      if (error || !data) {
+      if (!data) {
         return false;
       }
 
@@ -375,10 +479,9 @@ class AudiusOAuthIntegrationService {
   }
 
   /**
-   * Generate secure password for Audius OAuth users
+   * Generate secure password for OAuth users
    */
   private generateSecurePassword(): string {
-    // Generate a random 32-character password
     const chars =
       'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*';
     let password = '';
@@ -386,6 +489,13 @@ class AudiusOAuthIntegrationService {
       password += chars.charAt(Math.floor(Math.random() * chars.length));
     }
     return password;
+  }
+
+  /**
+   * Utility: Sleep for specified milliseconds
+   */
+  private delay(ms: number): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, ms));
   }
 }
 

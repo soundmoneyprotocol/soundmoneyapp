@@ -9,7 +9,7 @@
     "build": "tsc",
     "test": "jest",
     "lint": "eslint src/**/*.ts",
-    "stripe:listen": "stripe listen --forward-to localhost:3001/webhooks/stripe"
+    "stripe:listen": "stripe listen --forward-to localhost:8081/webhooks/stripe"
   },
   "dependencies": {
     "@solana/spl-token": "^0.4.14",
@@ -21,7 +21,7 @@
     "ethers": "^6.16.0",
     "express": "^4.18.2",
     "helmet": "^7.1.0",
-    "jsonwebtoken": "^9.1.2",
+    "jsonwebtoken": "^9.0.2",
     "jwks-rsa": "^3.0.1",
     "morgan": "^1.10.0",
     "stripe": "^14.25.0",

@@ -60,7 +60,11 @@
       "WebFetch(domain:audius.co)",
       "WebFetch(domain:docs.audius.org)",
       "WebFetch(domain:www.solana-program.com)",
-      "WebFetch(domain:supabase.com)"
+      "WebFetch(domain:supabase.com)",
+      "Bash(head:*)",
+      "Bash(grep 8082:*)",
+      "Bash(xargs -r kill -9)",
+      "Bash(python3:*)"
     ],
     "deny": [],
     "ask": []

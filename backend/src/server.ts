@@ -24,6 +24,7 @@ import { rateLimitMiddleware } from './middleware/rateLimit';
 
 // Import routes
 import authRoutes from './routes/auth';
+import oauthRoutes from './routes/oauth';
 import paymentRoutes from './routes/payments';
 import webhookRoutes from './routes/webhooks';
 import userRoutes from './routes/users';
@@ -87,6 +88,8 @@ app.get('/api/burn-airdrop/public/network/info', asyncHandler(async (req, res) =
 
 // API routes
 app.use('/api/auth', authRoutes);
+// OAuth routes (no auth required - these are redirects from OAuth providers)
+app.use('/api/oauth', oauthRoutes);
 // Privy routes - email/social auth don't require auth, other endpoints do
 app.use('/api/privy/auth', privyRoutes);
 app.use('/api/privy', authMiddleware, privyRoutes);
@@ -121,6 +124,7 @@ app.listen(PORT, () => {
 🌐 Server:     http://localhost:${PORT}
 📊 Health:     http://localhost:${PORT}/health
 🔗 API:        http://localhost:${PORT}/api
+🎵 OAuth:      http://localhost:${PORT}/api/oauth
 🪝 Webhooks:   http://localhost:${PORT}/webhooks
 🔐 Privy:      http://localhost:${PORT}/api/privy
 🏗️  Environment: ${process.env.NODE_ENV}

@@ -5,7 +5,7 @@
 
 import { Router } from 'express';
 import { z } from 'zod';
-import { db } from '../services/supabase';
+import { supabase as db } from '../services/supabase';
 import { sagaService } from '../services/sagaService';
 import { solanaTokenService } from '../services/solanaTokenService';
 import { AuthenticatedRequest } from '../middleware/auth';
