@@ -20,6 +20,8 @@ import { useBlockchain } from '../hooks/useBlockchain';
 import { useCurrentUser, useBezyPrice, useBezyBalance, useHealthCheck } from '../hooks/useApi';
 import { useSolanaBurnAirdrop } from '../hooks/useSolana';
 import { StripePaymentModal } from '../components/StripePaymentModal';
+import { EnhancedPaymentModal } from '../components/EnhancedPaymentModal';
+import { LoginRequiredModal } from '../components/LoginRequiredModal';
 import { poolAddressService, PoolAddress } from '../services/poolAddressService';
 
 interface BezyScreenProps {
@@ -37,6 +39,8 @@ export const BezyScreen: React.FC<BezyScreenProps> = ({ navigation, route }) => 
   const [poolCopied, setPoolCopied] = useState(false);
   const [memberCopied, setMemberCopied] = useState(false);
   const [isGuidedMode, setIsGuidedMode] = useState(false);
+  const [showLoginRequired, setShowLoginRequired] = useState(false);
+  const [showEnhancedPaymentModal, setShowEnhancedPaymentModal] = useState(false);
   const glowAnimation = useRef(new Animated.Value(0)).current;
 
   // Blockchain integration
@@ -160,30 +164,48 @@ export const BezyScreen: React.FC<BezyScreenProps> = ({ navigation, route }) => 
     setShowNewCoinScreen(false);
   };
 
-  const handleBuyBezy = async () => {
+    const handleBuyBezy = async () => {
     // Check if user is authenticated
     if (!user) {
-      Alert.alert(
-        'Login Required',
-        'Please log in to buy BEZY tokens.',
-        [
-          {
-            text: 'Cancel',
-            style: 'cancel',
-          },
-          {
-            text: 'Login',
-            onPress: () => {
-              // Navigate to login screen or show login modal
-              console.log('Navigate to login');
-            },
-          },
-        ]
-      );
+      console.log('🔐 User not authenticated - showing login modal');
+      setShowLoginRequired(true);
       return;
     }
 
-    setShowStripeModal(true);
+    console.log('✅ User authenticated - showing enhanced payment modal');
+    setShowEnhancedPaymentModal(true);
+  };
+
+  const handleLoginComplete = () => {
+    console.log('✅ User logged in - closing login modal and showing payment modal');
+    setShowLoginRequired(false);
+    // Give a brief moment for the modal to close before opening the payment modal
+    setTimeout(() => {
+      setShowEnhancedPaymentModal(true);
+    }, 300);
+  };
+
+  const handlePaymentSuccess = async (purchaseData: { bezyTokens: number; transactionId: string }) => {
+    console.log('🎉 Payment successful:', purchaseData);
+    setShowEnhancedPaymentModal(false);
+
+    // Refetch balance to get updated data
+    if (refetchBalance) {
+      await refetchBalance();
+    }
+
+    Alert.alert(
+      'Purchase Successful! 🎉',
+      `You've successfully purchased ${purchaseData.bezyTokens} BEZY tokens!
+
+Transaction ID: ${purchaseData.transactionId}`,
+      [
+        {
+          text: 'Great!',
+          style: 'default',
+        },
+      ]
+    );
   };
 
   const handleConnectWallet = async () => {
@@ -1046,6 +1068,23 @@ export const BezyScreen: React.FC<BezyScreenProps> = ({ navigation, route }) => 
         onClose={handleCloseStripeModal}
         onSuccess={handleStripePaymentSuccess}
         amount={parseFloat(purchaseAmount)}
+        userEmail={user?.email || ''}
+      />
+
+      {/* Login Required Modal */}
+      <LoginRequiredModal
+        visible={showLoginRequired}
+        onClose={() => setShowLoginRequired(false)}
+        onLoginPress={handleLoginComplete}
+        title="Login to Buy BEZY"
+        message="Create an account to purchase BEZY tokens and unlock all premium features."
+      />
+
+      {/* Enhanced Payment Modal */}
+      <EnhancedPaymentModal
+        visible={showEnhancedPaymentModal}
+        onClose={() => setShowEnhancedPaymentModal(false)}
+        onSuccess={handlePaymentSuccess}
         userEmail={user?.email || ''}
       />
     </SafeAreaView>
