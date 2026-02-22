@@ -157,11 +157,11 @@ class AudiusOAuthIntegrationService {
     try {
       const email = audiusUser.email || `${audiusUser.handle}@audius.co`;
 
-      // Check if user already exists by Audius handle
+      // Check if user already exists by Audius user ID
       const { data: existingUser } = await supabase
         .from('user_profiles')
         .select('*')
-        .eq('handle', audiusUser.handle)
+        .eq('external_id', audiusUser.userId)
         .eq('provider', 'audius')
         .single();
 
@@ -191,9 +191,10 @@ class AudiusOAuthIntegrationService {
               user_id: currentUser.id,
               email: currentUser.email,
               name: audiusUser.name,
-              handle: audiusUser.handle,
+              display_name: audiusUser.name,
               avatar_url: audiusUser.profileImageUrl,
               provider: 'audius',
+              external_id: audiusUser.userId,
               updated_at: new Date().toISOString(),
             },
             { onConflict: 'user_id' }
@@ -238,7 +239,7 @@ class AudiusOAuthIntegrationService {
       // Add delay to prevent rate limiting
       await this.delay(800);
 
-      // Create user profile
+      // Create user profile - only include columns that exist in schema
       const { error: profileError } = await supabase
         .from('user_profiles')
         .upsert(
@@ -246,9 +247,10 @@ class AudiusOAuthIntegrationService {
             user_id: authData.user.id,
             email: email,
             name: audiusUser.name,
-            handle: audiusUser.handle,
+            display_name: audiusUser.name,
             avatar_url: audiusUser.profileImageUrl,
             provider: 'audius',
+            external_id: audiusUser.userId,
             created_at: new Date().toISOString(),
             updated_at: new Date().toISOString(),
           },
@@ -322,6 +324,7 @@ class AudiusOAuthIntegrationService {
           {
             user_id: userId,
             name: audiusUser.name,
+            display_name: audiusUser.name,
             avatar_url: audiusUser.profileImageUrl,
             updated_at: new Date().toISOString(),
           },
@@ -362,8 +365,9 @@ class AudiusOAuthIntegrationService {
         .upsert(
           {
             user_id: userId,
-            handle: audiusUser.handle,
+            display_name: audiusUser.name,
             avatar_url: audiusUser.profileImageUrl,
+            external_id: audiusUser.userId,
             updated_at: new Date().toISOString(),
           },
           { onConflict: 'user_id' }
@@ -394,7 +398,7 @@ class AudiusOAuthIntegrationService {
       const { error } = await supabase
         .from('user_profiles')
         .update({
-          handle: null,
+          external_id: null,
           updated_at: new Date().toISOString(),
         })
         .eq('user_id', userId);
@@ -422,7 +426,7 @@ class AudiusOAuthIntegrationService {
     try {
       const { data } = await supabase
         .from('user_profiles')
-        .select('handle, provider')
+        .select('external_id, provider')
         .eq('user_id', userId)
         .single();
 
@@ -430,7 +434,7 @@ class AudiusOAuthIntegrationService {
         return false;
       }
 
-      return data.handle && data.provider === 'audius';
+      return data.external_id && data.provider === 'audius';
     } catch (error) {
       console.error('Failed to check Audius link:', error);
       return false;
