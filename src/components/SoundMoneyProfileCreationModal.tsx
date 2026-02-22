@@ -143,6 +143,8 @@ export const SoundMoneyProfileCreationModal: React.FC<SoundMoneyProfileCreationM
 
     setSaving(true);
     try {
+      console.log('💾 Saving SoundMoney profile...');
+
       // Update profile in database
       const updatedProfile = await profileService.updateProfile(user.id, {
         display_name: displayName.trim(),
@@ -156,17 +158,27 @@ export const SoundMoneyProfileCreationModal: React.FC<SoundMoneyProfileCreationM
         return;
       }
 
+      console.log('✅ Profile saved successfully');
+      console.log(`   Display Name: ${displayName.trim()}`);
+      console.log(`   Bio: ${bio.trim()}`);
+
+      // Refresh profile cache so MyProfileModal gets updated data
+      console.log('🔄 Refreshing profile cache for MyProfileModal...');
+      // Force reload by getting fresh profile data
+      await profileService.getUserProfile(user.id);
+
       Alert.alert('Success', 'Your profile has been created successfully! 🎉', [
         {
           text: 'OK',
           onPress: () => {
+            console.log('✅ Profile creation completed - notifying parent component');
             onComplete?.();
             onClose();
           },
         },
       ]);
     } catch (error) {
-      console.error('Error saving profile:', error);
+      console.error('❌ Error saving profile:', error);
       Alert.alert('Error', 'Failed to save profile. Please try again.');
     } finally {
       setSaving(false);
@@ -319,7 +331,7 @@ export const SoundMoneyProfileCreationModal: React.FC<SoundMoneyProfileCreationM
               <View style={styles.infoContent}>
                 <Text style={styles.infoTitle}>Profile Complete! 🎉</Text>
                 <Text style={styles.infoText}>
-                  You can edit your profile anytime from your account settings.
+                  You can edit your profile anytime from your account settings and My Profiles.
                 </Text>
               </View>
             </View>
