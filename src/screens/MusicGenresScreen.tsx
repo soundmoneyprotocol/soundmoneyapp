@@ -877,7 +877,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
   },
   infoTitle: {
-    ...typography.h4,
+    ...typography.h3,
     fontWeight: '600',
     marginBottom: spacing.md,
   },
