@@ -262,6 +262,7 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
       <SoundMoneyProfileCreationModal
         visible={profileCreationModalVisible}
         onClose={() => setProfileCreationModalVisible(false)}
+        navigation={navigation}
         onComplete={() => {
           console.log('Profile creation completed');
         }}
