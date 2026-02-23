@@ -169,11 +169,11 @@ export const SoundMoneyProfileCreationModal: React.FC<SoundMoneyProfileCreationM
       // Force reload by getting fresh profile data
       await profileService.getUserProfile(user.id);
 
-      Alert.alert('Success', 'Your profile has been created successfully! 🎉', [
+      Alert.alert('Success', 'Your profile has been created successfully! 🎉\n\nReady to start streaming?', [
         {
-          text: 'View My Profile',
+          text: 'Start Streaming',
           onPress: () => {
-            console.log('✅ Profile creation completed - closing modal and opening MyProfile');
+            console.log('✅ Profile creation completed - navigating to Music Genres');
             onComplete?.();
             onClose();
           },
