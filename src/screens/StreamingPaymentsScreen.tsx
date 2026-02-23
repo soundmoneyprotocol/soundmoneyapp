@@ -181,7 +181,21 @@ export const StreamingPaymentsScreen: React.FC<StreamingPaymentsScreenProps> = (
   };
 
   const handleSaveMetadata = (metadata: any) => {
-    console.log('Saving metadata:', metadata);
+    console.log('💾 Saving metadata:', metadata);
+    Alert.alert('Success', 'Metadata updated successfully!', [
+      {
+        text: 'Continue',
+        onPress: () => {
+          console.log('✅ Metadata saved - navigating to Data Monetization');
+          navigation?.navigate('Account', {
+          screen: 'DataMonetization',
+          params: {
+            from: 'streaming-payments',
+          },
+        });
+        },
+      },
+    ]);
   };
 
   const handleFetchBalance = async () => {

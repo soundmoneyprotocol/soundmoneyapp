@@ -121,6 +121,36 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
 
   const [filterTab, setFilterTab] = useState<'artists' | 'listeners'>('artists');
 
+  useEffect(() => {
+    console.log('🏆 Leaderboard Screen loaded');
+    console.log('   From:', route?.params?.from || 'unknown');
+  }, []);
+
+  const handleBack = () => {
+    console.log('◀️ Going back from Leaderboard');
+    // Go back to DataMonetization
+    if (route?.params?.from === 'data-monetization') {
+      navigation?.navigate('Account', {
+        screen: 'DataMonetization',
+      });
+    } else {
+      navigation?.goBack();
+    }
+  };
+
+  const handleExploreMore = () => {
+    console.log('📊 Viewing all leaderboards');
+    // Navigate to Subscribe screen (full leaderboards)
+    navigation?.navigate('Home', {
+      screen: 'Subscribe',
+    });
+  };
+
+  const handleGoHome = () => {
+    console.log('🏠 Going to home');
+    navigation?.navigate('Home');
+  };
+
   const renderLeaderboardItem = ({ item }: { item: StreamingReward }) => (
     <View style={styles.leaderboardItem}>
       {/* Rank Badge */}
@@ -187,11 +217,39 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
       >
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation?.goBack()} style={styles.backButton}>
+          <TouchableOpacity onPress={handleBack} style={styles.backButton}>
             <Ionicons name="arrow-back" size={24} color={colors.text.primary} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>🏆 Streaming Leaderboard</Text>
           <View style={styles.headerSpacer} />
+        </View>
+
+        {/* Progress Indicator - Final Step */}
+        <View style={styles.progressContainer}>
+          <View style={styles.progressStep}>
+            <View style={[styles.stepCircle, styles.stepCircleComplete]}>
+              <Ionicons name="checkmark" size={20} color={colors.background.primary} />
+            </View>
+            <Text style={[styles.stepLabel, styles.stepLabelComplete]}>Data Setup</Text>
+          </View>
+          <View style={styles.progressLine} />
+          <View style={styles.progressStep}>
+            <View style={[styles.stepCircle, styles.stepCircleActive]}>
+              <Text style={styles.stepNumber}>2</Text>
+            </View>
+            <Text style={[styles.stepLabel, styles.stepLabelActive]}>Leaderboard</Text>
+          </View>
+        </View>
+
+        {/* Completion Badge */}
+        <View style={styles.completionBadge}>
+          <Ionicons name="checkmark-circle" size={24} color={colors.brand.success} />
+          <View style={styles.completionText}>
+            <Text style={styles.completionTitle}>Setup Complete! 🎉</Text>
+            <Text style={styles.completionSubtext}>
+              You're all set to start earning from streaming rewards
+            </Text>
+          </View>
         </View>
 
         {/* Filter Tabs */}
@@ -233,6 +291,27 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
           showsVerticalScrollIndicator={false}
           scrollEnabled={true}
         />
+
+        {/* Action Buttons */}
+        <View style={styles.actionButtonsContainer}>
+          <TouchableOpacity
+            style={styles.secondaryActionButton}
+            onPress={handleExploreMore}
+          >
+            <Ionicons name="open-outline" size={20} color={colors.text.primary} />
+            <Text style={styles.secondaryActionButtonText}>View All Leaderboards</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.primaryActionButton}
+            onPress={handleGoHome}
+          >
+            <Ionicons name="home" size={20} color={colors.background.primary} />
+            <Text style={styles.primaryActionButtonText}>Start Earning</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.bottomSpacing} />
       </LinearGradient>
     </SafeAreaView>
   );
@@ -266,6 +345,80 @@ const styles = StyleSheet.create({
   },
   headerSpacer: {
     width: 32,
+  },
+  progressContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.lg,
+    gap: spacing.md,
+  },
+  progressStep: {
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  stepCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+  },
+  stepCircleComplete: {
+    backgroundColor: colors.brand.success + '20',
+    borderColor: colors.brand.success,
+  },
+  stepCircleActive: {
+    backgroundColor: colors.brand.accent + '20',
+    borderColor: colors.brand.accent,
+  },
+  stepNumber: {
+    ...typography.body,
+    fontWeight: '700',
+    color: colors.text.primary,
+  },
+  stepLabel: {
+    ...typography.small,
+    fontWeight: '600',
+  },
+  stepLabelComplete: {
+    color: colors.brand.success,
+  },
+  stepLabelActive: {
+    color: colors.brand.accent,
+  },
+  progressLine: {
+    width: 40,
+    height: 2,
+    backgroundColor: colors.border.primary,
+  },
+  completionBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.lg,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md,
+    backgroundColor: colors.brand.success + '15',
+    borderRadius: 12,
+    gap: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.brand.success + '30',
+  },
+  completionText: {
+    flex: 1,
+  },
+  completionTitle: {
+    ...typography.body,
+    fontWeight: '700',
+    color: colors.text.primary,
+    marginBottom: spacing.xs,
+  },
+  completionSubtext: {
+    ...typography.small,
+    color: colors.text.secondary,
   },
   filterContainer: {
     flexDirection: 'row',
@@ -419,5 +572,43 @@ const styles = StyleSheet.create({
     ...typography.small,
     color: colors.text.secondary,
     fontSize: 10,
+  },
+  actionButtonsContainer: {
+    paddingHorizontal: spacing.lg,
+    gap: spacing.md,
+    marginBottom: spacing.lg,
+  },
+  primaryActionButton: {
+    backgroundColor: colors.brand.accent,
+    paddingVertical: spacing.lg,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  primaryActionButtonText: {
+    ...typography.body,
+    fontWeight: '700',
+    color: colors.background.primary,
+  },
+  secondaryActionButton: {
+    backgroundColor: colors.background.card,
+    paddingVertical: spacing.lg,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border.primary,
+  },
+  secondaryActionButtonText: {
+    ...typography.body,
+    fontWeight: '700',
+    color: colors.text.primary,
+  },
+  bottomSpacing: {
+    height: spacing.xl,
   },
 });

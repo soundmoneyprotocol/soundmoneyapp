@@ -74,7 +74,8 @@
       "Bash(node:*)",
       "Bash(gh repo:*)",
       "Bash(cd:*)",
-      "Bash(git fetch:*)"
+      "Bash(git fetch:*)",
+      "Bash(wc:*)"
     ],
     "deny": [],
     "ask": []

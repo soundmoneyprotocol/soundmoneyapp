@@ -10,6 +10,7 @@ import {
   Alert,
   ActivityIndicator,
   Animated,
+  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -22,6 +23,8 @@ import { useSolanaBurnAirdrop } from '../hooks/useSolana';
 import { StripePaymentModal } from '../components/StripePaymentModal';
 import { EnhancedPaymentModal } from '../components/EnhancedPaymentModal';
 import { LoginRequiredModal } from '../components/LoginRequiredModal';
+import { BezyCoinPieChart } from '../components/BezyCoinPieChart';
+import { CreatorMonetizationCard } from '../components/CreatorMonetizationCard';
 import { poolAddressService, PoolAddress } from '../services/poolAddressService';
 
 interface BezyScreenProps {
@@ -150,9 +153,15 @@ export const BezyScreen: React.FC<BezyScreenProps> = ({ navigation, route }) => 
         }
       }
     } else {
-      // Not in guided mode, show NewCoinScreen as normal
+      // Not in guided mode, navigate to DataMonetization after pool deployment
+      console.log('✅ Pool deployed - navigating to Data Monetization');
       setShowLaunchModal(false);
-      setShowNewCoinScreen(true);
+      navigation?.navigate('Account', {
+        screen: 'DataMonetization',
+        params: {
+          from: 'pool',
+        },
+      });
     }
   };
 
@@ -392,15 +401,18 @@ Transaction ID: ${purchaseData.transactionId}`,
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header with Bitcoin Logo */}
+        {/* Header with Bezy Logo */}
         <View style={styles.header}>
           <View style={styles.logoSection}>
             <View style={styles.logoContainer}>
-              <Text style={styles.bitcoinLogo}>₿</Text>
+              <Image
+                source={require('../../assets/bezy-logo.jpg')}
+                style={styles.bezyLogoImage}
+              />
             </View>
             <View style={styles.headerText}>
-              <Text style={styles.headerTitle}>A Social Token</Text>
-              <Text style={styles.headerSubtitle}>Platform That's{'\n'}Easy Energy</Text>
+              <Text style={styles.headerTitle}>A Streaming Token</Text>
+              <Text style={styles.headerSubtitle}>Platform That's{'\n'}Easy Bezy</Text>
             </View>
           </View>
 
@@ -464,47 +476,26 @@ Transaction ID: ${purchaseData.transactionId}`,
           </TouchableOpacity>
         </Animated.View>
 
-        {/* Token Distribution Donut Chart */}
+        {/* Token Distribution Pie Chart */}
         <View style={styles.distributionSection}>
-          <Text style={styles.distributionTitle}>$BEZY</Text>
-          <View style={styles.donutChartContainer}>
-            <View style={styles.donutChart}>
-              <View style={[styles.donutSegment, { backgroundColor: colors.brand.primary }]} />
-              <View style={[styles.donutSegment, { backgroundColor: colors.brand.secondary }]} />
-              <View style={[styles.donutSegment, { backgroundColor: colors.brand.accent }]} />
-              <View style={[styles.donutSegment, { backgroundColor: colors.brand.orange }]} />
-              <View style={[styles.donutSegment, { backgroundColor: colors.brand.yellow }]} />
-            </View>
-          </View>
-
-          {/* Distribution Legend */}
-          <View style={styles.legend}>
-            <View style={styles.legendItem}>
-              <View style={[styles.legendDot, { backgroundColor: colors.brand.primary }]} />
-              <Text style={styles.legendText}>Core Team</Text>
-            </View>
-            <View style={styles.legendItem}>
-              <View style={[styles.legendDot, { backgroundColor: colors.brand.secondary }]} />
-              <Text style={styles.legendText}>Community</Text>
-            </View>
-            <View style={styles.legendItem}>
-              <View style={[styles.legendDot, { backgroundColor: colors.brand.accent }]} />
-              <Text style={styles.legendText}>Liquidity</Text>
-            </View>
-            <View style={styles.legendItem}>
-              <View style={[styles.legendDot, { backgroundColor: colors.brand.orange }]} />
-              <Text style={styles.legendText}>Treasury</Text>
-            </View>
-            <View style={styles.legendItem}>
-              <View style={[styles.legendDot, { backgroundColor: colors.brand.yellow }]} />
-              <Text style={styles.legendText}>Rewards</Text>
-            </View>
-          </View>
+          <Text style={styles.distributionTitle}>💰 $BEZY Allocation</Text>
+          <BezyCoinPieChart
+            segments={[
+              { label: 'Core Team', percentage: 20, color: colors.brand.primary },
+              { label: 'Community', percentage: 30, color: colors.brand.secondary },
+              { label: 'Liquidity', percentage: 20, color: colors.brand.accent },
+              { label: 'Treasury', percentage: 15, color: colors.brand.orange },
+              { label: 'Rewards', percentage: 15, color: colors.brand.yellow },
+            ]}
+          />
         </View>
 
         {/* Social Features */}
         <View style={styles.socialSection}>
-          <Text style={styles.socialTitle}>Social Token Features</Text>
+          <Text style={styles.socialTitle}>Streaming Token Features</Text>
+
+          {/* Creator Monetization Card - Featured */}
+          <CreatorMonetizationCard navigation={navigation} />
 
           <TouchableOpacity style={styles.featureCard}>
             <Text style={styles.featureIcon}>🎵</Text>
@@ -514,19 +505,14 @@ Transaction ID: ${purchaseData.transactionId}`,
             </View>
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.featureCard}>
-            <Text style={styles.featureIcon}>👥</Text>
+          <TouchableOpacity 
+            style={styles.featureCard}
+            onPress={() => navigation?.navigate('Account', { screen: 'Playlists' })}
+          >
+            <Text style={styles.featureIcon}>🗳️</Text>
             <View style={styles.featureContent}>
               <Text style={styles.featureTitle}>Community Governance</Text>
-              <Text style={styles.featureDescription}>Vote on platform decisions</Text>
-            </View>
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.featureCard}>
-            <Text style={styles.featureIcon}>💰</Text>
-            <View style={styles.featureContent}>
-              <Text style={styles.featureTitle}>Creator Monetization</Text>
-              <Text style={styles.featureDescription}>Direct fan-to-artist payments</Text>
+              <Text style={styles.featureDescription}>Vote tracks up or down in playlists</Text>
             </View>
           </TouchableOpacity>
         </View>
@@ -966,7 +952,7 @@ Transaction ID: ${purchaseData.transactionId}`,
 
             {/* Marketing Content */}
             <View style={styles.marketingSection}>
-              <Text style={styles.marketingTitle}>A Social Token</Text>
+              <Text style={styles.marketingTitle}>A Streaming Token</Text>
               <Text style={styles.marketingSubtitle}>Platform That's Easy Breezy</Text>
             </View>
 
@@ -1119,10 +1105,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginRight: spacing.lg,
   },
-  bitcoinLogo: {
-    fontSize: 32,
-    color: colors.background.primary,
-    fontWeight: '700',
+  bezyLogoImage: {
+    width: 45,
+    height: 45,
+    resizeMode: 'contain',
   },
   headerText: {
     flex: 1,

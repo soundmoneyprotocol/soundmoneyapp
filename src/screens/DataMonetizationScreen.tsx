@@ -13,6 +13,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, typography } from '../theme/colors';
 import { useAuth } from '../context/AuthContext';
+import { PrivacyToolsModal } from '../components/PrivacyToolsModal';
 
 interface DataMonetizationScreenProps {
   navigation?: any;
@@ -33,6 +34,8 @@ export const DataMonetizationScreen: React.FC<DataMonetizationScreenProps> = ({
 }) => {
   const { user } = useAuth();
   const [loading, setLoading] = useState(false);
+  const [showPrivacyTools, setShowPrivacyTools] = useState(false);
+  const [privacyToolsCompleted, setPrivacyToolsCompleted] = useState(false);
   const [metrics, setMetrics] = useState<DataMetrics>({
     totalTracksStreamed: 1247,
     totalListeningHours: 892,
@@ -43,21 +46,50 @@ export const DataMonetizationScreen: React.FC<DataMonetizationScreenProps> = ({
 
   useEffect(() => {
     console.log('📊 Data Monetization Screen loaded');
+    console.log('   From:', route?.params?.from || 'unknown');
     // In production, fetch real data from backend
   }, []);
+
+  const handleBack = () => {
+    console.log('◀️ Going back from Data Monetization');
+    // If coming from pool, go back to Bezy
+    // If coming from streaming payments, go back to streaming payments
+    const from = route?.params?.from;
+    if (from === 'pool') {
+      navigation?.navigate('Bezy');
+    } else if (from === 'streaming-payments') {
+      navigation?.navigate('Support', {
+        screen: 'StreamingPayments',
+      });
+    } else {
+      // Default fallback
+      navigation?.goBack();
+    }
+  };
+
+  const handleManageDataSettings = () => {
+    console.log('⚙️ Opening Privacy Tools to manage data settings');
+    setShowPrivacyTools(true);
+  };
+
+  const handlePrivacyToolsClose = () => {
+    console.log('✅ Privacy Tools closed');
+    setShowPrivacyTools(false);
+    // Mark as completed to show next button
+    setPrivacyToolsCompleted(true);
+  };
 
   const handleContinueToLeaderboard = () => {
     console.log('🏆 Navigating to Leaderboard');
     navigation?.navigate('Account', {
       screen: 'Leaderboard',
+      params: {
+        from: 'data-monetization',
+      },
     });
   };
 
-  const handleManageDataSettings = () => {
-    console.log('⚙️ Opening Privacy Tools to manage data settings');
-    // This would navigate back to privacy tools or streaming payments
-    navigation?.goBack();
-  };
+  const isFirstTimeSetup = !privacyToolsCompleted;
 
   return (
     <SafeAreaView style={styles.container}>
@@ -70,16 +102,33 @@ export const DataMonetizationScreen: React.FC<DataMonetizationScreenProps> = ({
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
-          {/* Header */}
+          {/* Header with Navigation */}
           <View style={styles.header}>
             <TouchableOpacity
-              onPress={() => navigation?.goBack()}
+              onPress={handleBack}
               style={styles.backButton}
             >
               <Ionicons name="arrow-back" size={24} color={colors.text.primary} />
             </TouchableOpacity>
             <Text style={styles.headerTitle}>💰 Data Monetization</Text>
             <View style={styles.headerSpacer} />
+          </View>
+
+          {/* Progress Indicator */}
+          <View style={styles.progressContainer}>
+            <View style={styles.progressStep}>
+              <View style={[styles.stepCircle, styles.stepCircleActive]}>
+                <Text style={styles.stepNumber}>1</Text>
+              </View>
+              <Text style={[styles.stepLabel, styles.stepLabelActive]}>Data Setup</Text>
+            </View>
+            <View style={styles.progressLine} />
+            <View style={styles.progressStep}>
+              <View style={[styles.stepCircle, styles.stepCircleNext]}>
+                <Text style={styles.stepNumber}>2</Text>
+              </View>
+              <Text style={[styles.stepLabel, styles.stepLabelNext]}>Leaderboard</Text>
+            </View>
           </View>
 
           {/* Welcome Section */}
@@ -262,24 +311,57 @@ export const DataMonetizationScreen: React.FC<DataMonetizationScreenProps> = ({
 
           {/* Action Buttons */}
           <View style={styles.buttonContainer}>
+            {isFirstTimeSetup && (
+              <>
+                <View style={styles.setupPrompt}>
+                  <Ionicons name="shield-checkmark" size={24} color={colors.brand.accent} />
+                  <View style={styles.setupPromptText}>
+                    <Text style={styles.setupTitle}>Complete Your Data Privacy Setup</Text>
+                    <Text style={styles.setupDescription}>
+                      Configure your privacy settings to maximize your earnings
+                    </Text>
+                  </View>
+                </View>
+                <TouchableOpacity
+                  style={styles.primaryButton}
+                  onPress={handleManageDataSettings}
+                >
+                  <Text style={styles.primaryButtonText}>⚙️ Configure Privacy Settings</Text>
+                </TouchableOpacity>
+              </>
+            )}
+
             <TouchableOpacity
               style={styles.secondaryButton}
               onPress={handleManageDataSettings}
             >
-              <Text style={styles.secondaryButtonText}>⚙️ Manage Data Settings</Text>
+              <Text style={styles.secondaryButtonText}>
+                {isFirstTimeSetup ? '📋 View Settings' : '⚙️ Manage Privacy Settings'}
+              </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.primaryButton}
+              style={[styles.primaryButton, privacyToolsCompleted && styles.nextButton]}
               onPress={handleContinueToLeaderboard}
             >
-              <Text style={styles.primaryButtonText}>Continue to Leaderboard 🏆</Text>
+              <View style={styles.buttonContent}>
+                <Text style={styles.primaryButtonText}>
+                  {isFirstTimeSetup ? 'Skip for Now' : 'Continue to Leaderboard'}
+                </Text>
+                <Ionicons name="chevron-forward" size={20} color={colors.background.primary} />
+              </View>
             </TouchableOpacity>
           </View>
 
           <View style={styles.bottomSpacing} />
         </ScrollView>
       </LinearGradient>
+
+      {/* Privacy Tools Modal */}
+      <PrivacyToolsModal
+        visible={showPrivacyTools}
+        onClose={handlePrivacyToolsClose}
+      />
     </SafeAreaView>
   );
 };
@@ -318,6 +400,54 @@ const styles = StyleSheet.create({
   },
   headerSpacer: {
     width: 32,
+  },
+  progressContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.lg,
+    gap: spacing.md,
+  },
+  progressStep: {
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  stepCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+  },
+  stepCircleActive: {
+    backgroundColor: colors.brand.accent + '20',
+    borderColor: colors.brand.accent,
+  },
+  stepCircleNext: {
+    backgroundColor: colors.background.card,
+    borderColor: colors.border.primary,
+  },
+  stepNumber: {
+    ...typography.body,
+    fontWeight: '700',
+    color: colors.text.primary,
+  },
+  stepLabel: {
+    ...typography.small,
+    fontWeight: '600',
+  },
+  stepLabelActive: {
+    color: colors.brand.accent,
+  },
+  stepLabelNext: {
+    color: colors.text.secondary,
+  },
+  progressLine: {
+    width: 40,
+    height: 2,
+    backgroundColor: colors.border.primary,
   },
   welcomeSection: {
     paddingHorizontal: spacing.lg,
@@ -476,11 +606,37 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     gap: spacing.md,
   },
+  setupPrompt: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md,
+    backgroundColor: colors.brand.accent + '10',
+    borderRadius: 12,
+    gap: spacing.md,
+    marginBottom: spacing.md,
+  },
+  setupPromptText: {
+    flex: 1,
+  },
+  setupTitle: {
+    ...typography.body,
+    fontWeight: '700',
+    color: colors.text.primary,
+    marginBottom: spacing.xs,
+  },
+  setupDescription: {
+    ...typography.small,
+    color: colors.text.secondary,
+  },
   primaryButton: {
     backgroundColor: colors.brand.accent,
     paddingVertical: spacing.lg,
     borderRadius: 12,
     alignItems: 'center',
+  },
+  nextButton: {
+    backgroundColor: colors.brand.accent,
   },
   primaryButtonText: {
     ...typography.body,
@@ -499,6 +655,11 @@ const styles = StyleSheet.create({
     ...typography.body,
     fontWeight: '700',
     color: colors.text.primary,
+  },
+  buttonContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
   },
   bottomSpacing: {
     height: spacing.xl,
