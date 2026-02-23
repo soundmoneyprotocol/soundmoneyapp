@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, typography } from '../theme/colors';
 import { EditMetadataModal } from '../components/EditMetadataModal';
+import { PrivacyToolsModal } from '../components/PrivacyToolsModal';
 import { phantomWalletService } from '../services/phantomWalletService';
 import { solanaTokenService, TokenBalance } from '../services/solanaTokenService';
 import { useAuth } from '../context/AuthContext';
@@ -51,6 +52,7 @@ export const StreamingPaymentsScreen: React.FC<StreamingPaymentsScreenProps> = (
   const [bzySolBalance, setBzySolBalance] = useState('0');
   const [solBalance, setSolBalance] = useState('0');
   const [selectedNetwork, setSelectedNetwork] = useState('localhost');
+  const [showPrivacyTools, setShowPrivacyTools] = useState(false);
 
   const accountType = 'Regular account';
 
@@ -466,7 +468,17 @@ export const StreamingPaymentsScreen: React.FC<StreamingPaymentsScreenProps> = (
         <View style={styles.streamTypeContainer}>
           <Ionicons name="help-circle" size={20} color={colors.text.secondary} />
           <Text style={[styles.streamTypeText, { color: colors.text.secondary }]}>
-            Stream represents BZY token flow between a listener and a Streaming Artist. Streamers create, update, and delete streams through SoundMoney Protocol and pay both the Liquidity provider and Staking Artist to earn in BZY.
+            SoundMoney Protocol pays both Streamers and Listeners in BZY pairs! Liquidity Providers and Staking Artists can earn in BZY too. Artists can create, update, and delete streaming metadata and monetize their data in{' '}
+            <Text 
+              style={[styles.streamTypeLink]} 
+              onPress={() => {
+                console.log('🔐 Opening Privacy Tools');
+                setShowPrivacyTools(true);
+              }}
+            >
+              Privacy Tools
+            </Text>
+            .
           </Text>
         </View>
 
@@ -662,6 +674,13 @@ export const StreamingPaymentsScreen: React.FC<StreamingPaymentsScreenProps> = (
         onClose={handleCloseEditMetadata}
         onSave={handleSaveMetadata}
       />
+
+      {/* Privacy Tools Modal */}
+      <PrivacyToolsModal
+        visible={showPrivacyTools}
+        onClose={() => setShowPrivacyTools(false)}
+      />
+
     </SafeAreaView>
   );
 };
@@ -825,6 +844,11 @@ const styles = StyleSheet.create({
     ...typography.caption,
     flex: 1,
     lineHeight: 18,
+  },
+  streamTypeLink: {
+    color: colors.brand.accent,
+    fontWeight: '600',
+    textDecorationLine: 'underline',
   },
   filterContainer: {
     flexDirection: 'row',
