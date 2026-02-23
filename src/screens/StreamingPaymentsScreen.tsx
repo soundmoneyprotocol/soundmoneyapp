@@ -466,7 +466,7 @@ export const StreamingPaymentsScreen: React.FC<StreamingPaymentsScreenProps> = (
         <View style={styles.streamTypeContainer}>
           <Ionicons name="help-circle" size={20} color={colors.text.secondary} />
           <Text style={[styles.streamTypeText, { color: colors.text.secondary }]}>
-            Stream represents BZY token flow between a sender and a receiver. Sender creates, updates, and deletes streams through SoundMoney Protocol.
+            Stream represents BZY token flow between a listener and a Streaming Artist. Streamers create, update, and delete streams through SoundMoney Protocol and pay both the Liquidity provider and Staking Artist to earn in BZY.
           </Text>
         </View>
 
