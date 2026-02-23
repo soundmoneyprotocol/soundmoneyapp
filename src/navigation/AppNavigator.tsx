@@ -14,6 +14,8 @@ import { DashboardScreen } from '../screens/DashboardScreen';
 import { MusicGenresScreen } from '../screens/MusicGenresScreen';
 import { AllGenresScreen } from '../screens/AllGenresScreen';
 import { UploadMusicScreen } from '../screens/UploadMusicScreen';
+import { DataMonetizationScreen } from '../screens/DataMonetizationScreen';
+import { LeaderboardScreen } from '../screens/LeaderboardScreen';
 import { AnalyticsScreen } from '../screens/AnalyticsScreen';
 import { LiveEventsScreen } from '../screens/LiveEventsScreen';
 import { EarnScreen } from '../screens/EarnScreen';
@@ -45,6 +47,8 @@ const AccountStack = () => {
       <Stack.Screen name="FeaturedArtists" component={FeaturedArtistsScreen} />
       <Stack.Screen name="Community" component={CommunityScreen} />
       <Stack.Screen name="Feed" component={FeedScreen} />
+      <Stack.Screen name="DataMonetization" component={DataMonetizationScreen} />
+      <Stack.Screen name="Leaderboard" component={LeaderboardScreen} />
     </Stack.Navigator>
   );
 };

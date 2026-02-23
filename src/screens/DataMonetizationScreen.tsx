@@ -1,0 +1,506 @@
+import React, { useState, useEffect } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  SafeAreaView,
+  ScrollView,
+  TouchableOpacity,
+  Alert,
+  ActivityIndicator,
+} from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
+import { colors, spacing, typography } from '../theme/colors';
+import { useAuth } from '../context/AuthContext';
+
+interface DataMonetizationScreenProps {
+  navigation?: any;
+  route?: any;
+}
+
+interface DataMetrics {
+  totalTracksStreamed: number;
+  totalListeningHours: number;
+  totalDataValue: number; // in BEZY
+  earnedThisMonth: number; // in BEZY
+  activeDataShares: number;
+}
+
+export const DataMonetizationScreen: React.FC<DataMonetizationScreenProps> = ({
+  navigation,
+  route,
+}) => {
+  const { user } = useAuth();
+  const [loading, setLoading] = useState(false);
+  const [metrics, setMetrics] = useState<DataMetrics>({
+    totalTracksStreamed: 1247,
+    totalListeningHours: 892,
+    totalDataValue: 3450,
+    earnedThisMonth: 287,
+    activeDataShares: 4,
+  });
+
+  useEffect(() => {
+    console.log('📊 Data Monetization Screen loaded');
+    // In production, fetch real data from backend
+  }, []);
+
+  const handleContinueToLeaderboard = () => {
+    console.log('🏆 Navigating to Leaderboard');
+    navigation?.navigate('Account', {
+      screen: 'Leaderboard',
+    });
+  };
+
+  const handleManageDataSettings = () => {
+    console.log('⚙️ Opening Privacy Tools to manage data settings');
+    // This would navigate back to privacy tools or streaming payments
+    navigation?.goBack();
+  };
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <LinearGradient
+        colors={[colors.background.primary, colors.background.secondary]}
+        style={styles.gradient}
+      >
+        <ScrollView
+          style={styles.scrollView}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Header */}
+          <View style={styles.header}>
+            <TouchableOpacity
+              onPress={() => navigation?.goBack()}
+              style={styles.backButton}
+            >
+              <Ionicons name="arrow-back" size={24} color={colors.text.primary} />
+            </TouchableOpacity>
+            <Text style={styles.headerTitle}>💰 Data Monetization</Text>
+            <View style={styles.headerSpacer} />
+          </View>
+
+          {/* Welcome Section */}
+          <View style={styles.welcomeSection}>
+            <Text style={styles.welcomeText}>
+              Welcome to SoundMoney's Data Monetization Program! 🎉
+            </Text>
+            <Text style={styles.welcomeSubtext}>
+              Your streaming data is now active and generating BEZY rewards. Listeners earn from their listening,
+              artists earn from their streams, and you're monetizing your data insights.
+            </Text>
+          </View>
+
+          {/* Metrics Overview */}
+          <View style={styles.metricsGrid}>
+            <View style={styles.metricCard}>
+              <Text style={styles.metricIcon}>🎵</Text>
+              <Text style={styles.metricLabel}>Tracks Streamed</Text>
+              <Text style={styles.metricValue}>{metrics.totalTracksStreamed.toLocaleString()}</Text>
+            </View>
+
+            <View style={styles.metricCard}>
+              <Text style={styles.metricIcon}>⏱️</Text>
+              <Text style={styles.metricLabel}>Listening Hours</Text>
+              <Text style={styles.metricValue}>{metrics.totalListeningHours.toLocaleString()}</Text>
+            </View>
+
+            <View style={styles.metricCard}>
+              <Text style={styles.metricIcon}>💎</Text>
+              <Text style={styles.metricLabel}>Data Value</Text>
+              <Text style={styles.metricValue}>{metrics.totalDataValue.toLocaleString()} BZY</Text>
+            </View>
+
+            <View style={styles.metricCard}>
+              <Text style={styles.metricIcon}>📈</Text>
+              <Text style={styles.metricLabel}>This Month</Text>
+              <Text style={styles.metricValue}>+{metrics.earnedThisMonth} BZY</Text>
+            </View>
+          </View>
+
+          {/* Active Data Sharing */}
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>📊 Active Data Sharing</Text>
+              <View style={styles.activeBadge}>
+                <Text style={styles.activeBadgeText}>{metrics.activeDataShares} Active</Text>
+              </View>
+            </View>
+
+            <View style={styles.dataSharesList}>
+              <View style={styles.dataShareItem}>
+                <View style={styles.dataShareInfo}>
+                  <Text style={styles.dataShareName}>🎵 Listening History</Text>
+                  <Text style={styles.dataShareDescription}>
+                    Shared with: Artist Recommendation Engine
+                  </Text>
+                </View>
+                <Text style={styles.dataShareEarnings}>+45 BZY/mo</Text>
+              </View>
+
+              <View style={styles.dataShareItem}>
+                <View style={styles.dataShareInfo}>
+                  <Text style={styles.dataShareName}>📊 Metadata Analytics</Text>
+                  <Text style={styles.dataShareDescription}>
+                    Shared with: Liquidity Providers
+                  </Text>
+                </View>
+                <Text style={styles.dataShareEarnings}>+78 BZY/mo</Text>
+              </View>
+
+              <View style={styles.dataShareItem}>
+                <View style={styles.dataShareInfo}>
+                  <Text style={styles.dataShareName}>📈 Earnings Data</Text>
+                  <Text style={styles.dataShareDescription}>
+                    Shared with: Research Partners
+                  </Text>
+                </View>
+                <Text style={styles.dataShareEarnings}>+52 BZY/mo</Text>
+              </View>
+
+              <View style={styles.dataShareItem}>
+                <View style={styles.dataShareInfo}>
+                  <Text style={styles.dataShareName}>💬 Fan Interaction Data</Text>
+                  <Text style={styles.dataShareDescription}>
+                    Shared with: Community Analytics
+                  </Text>
+                </View>
+                <Text style={styles.dataShareEarnings}>+112 BZY/mo</Text>
+              </View>
+            </View>
+          </View>
+
+          {/* How It Works */}
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>⚙️ How Streaming Rewards Work</Text>
+
+            <View style={styles.explainerItem}>
+              <View style={styles.explainerNumber}>
+                <Text style={styles.explainerNumberText}>1️⃣</Text>
+              </View>
+              <View style={styles.explainerContent}>
+                <Text style={styles.explainerTitle}>Artists Set Base Price</Text>
+                <Text style={styles.explainerText}>
+                  Artists set base BZY streaming price per second on each track via Streaming Pools
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.explainerItem}>
+              <View style={styles.explainerNumber}>
+                <Text style={styles.explainerNumberText}>2️⃣</Text>
+              </View>
+              <View style={styles.explainerContent}>
+                <Text style={styles.explainerTitle}>Artist Earns Per Second</Text>
+                <Text style={styles.explainerText}>
+                  Artists earn $0.01 USD equivalent per second their track is streamed by users
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.explainerItem}>
+              <View style={styles.explainerNumber}>
+                <Text style={styles.explainerNumberText}>3️⃣</Text>
+              </View>
+              <View style={styles.explainerContent}>
+                <Text style={styles.explainerTitle}>Listener Earns Too</Text>
+                <Text style={styles.explainerText}>
+                  Listeners earn BZY rewards based on the artist's base price and their listening duration
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.explainerItem}>
+              <View style={styles.explainerNumber}>
+                <Text style={styles.explainerNumberText}>4️⃣</Text>
+              </View>
+              <View style={styles.explainerContent}>
+                <Text style={styles.explainerTitle}>Data Monetization Bonus</Text>
+                <Text style={styles.explainerText}>
+                  Share your data through Privacy Tools to earn additional BZY rewards monthly
+                </Text>
+              </View>
+            </View>
+          </View>
+
+          {/* Benefits Section */}
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>🎁 Your Benefits</Text>
+
+            <View style={styles.benefitsList}>
+              <View style={styles.benefitItem}>
+                <Ionicons name="checkmark-circle" size={20} color={colors.brand.accent} />
+                <Text style={styles.benefitText}>
+                  Earn BEZY from every second of music you listen to
+                </Text>
+              </View>
+
+              <View style={styles.benefitItem}>
+                <Ionicons name="checkmark-circle" size={20} color={colors.brand.accent} />
+                <Text style={styles.benefitText}>
+                  Earn extra BEZY by sharing your data with trusted partners
+                </Text>
+              </View>
+
+              <View style={styles.benefitItem}>
+                <Ionicons name="checkmark-circle" size={20} color={colors.brand.accent} />
+                <Text style={styles.benefitText}>
+                  Artists earn directly from your engagement with their tracks
+                </Text>
+              </View>
+
+              <View style={styles.benefitItem}>
+                <Ionicons name="checkmark-circle" size={20} color={colors.brand.accent} />
+                <Text style={styles.benefitText}>
+                  Full control over your privacy and data sharing preferences
+                </Text>
+              </View>
+            </View>
+          </View>
+
+          {/* Action Buttons */}
+          <View style={styles.buttonContainer}>
+            <TouchableOpacity
+              style={styles.secondaryButton}
+              onPress={handleManageDataSettings}
+            >
+              <Text style={styles.secondaryButtonText}>⚙️ Manage Data Settings</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.primaryButton}
+              onPress={handleContinueToLeaderboard}
+            >
+              <Text style={styles.primaryButtonText}>Continue to Leaderboard 🏆</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.bottomSpacing} />
+        </ScrollView>
+      </LinearGradient>
+    </SafeAreaView>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: colors.background.primary,
+  },
+  gradient: {
+    flex: 1,
+  },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingBottom: spacing.xl,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border.primary,
+  },
+  backButton: {
+    padding: spacing.sm,
+  },
+  headerTitle: {
+    ...typography.heading,
+    fontSize: 20,
+    fontWeight: '700',
+    color: colors.text.primary,
+  },
+  headerSpacer: {
+    width: 32,
+  },
+  welcomeSection: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.lg,
+    backgroundColor: colors.brand.accent + '10',
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.lg,
+    borderRadius: 12,
+  },
+  welcomeText: {
+    ...typography.body,
+    fontWeight: '700',
+    color: colors.text.primary,
+    marginBottom: spacing.md,
+  },
+  welcomeSubtext: {
+    ...typography.body,
+    color: colors.text.secondary,
+    lineHeight: 20,
+  },
+  metricsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.lg,
+  },
+  metricCard: {
+    flex: 0.48,
+    paddingVertical: spacing.lg,
+    paddingHorizontal: spacing.md,
+    borderRadius: 12,
+    backgroundColor: colors.background.card,
+    borderWidth: 1,
+    borderColor: colors.border.primary,
+    alignItems: 'center',
+  },
+  metricIcon: {
+    fontSize: 32,
+    marginBottom: spacing.sm,
+  },
+  metricLabel: {
+    ...typography.small,
+    color: colors.text.secondary,
+    marginBottom: spacing.sm,
+  },
+  metricValue: {
+    ...typography.heading,
+    fontSize: 20,
+    fontWeight: '700',
+    color: colors.brand.accent,
+  },
+  section: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.lg,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.md,
+  },
+  sectionTitle: {
+    ...typography.body,
+    fontWeight: '700',
+    color: colors.text.primary,
+    fontSize: 16,
+  },
+  activeBadge: {
+    backgroundColor: colors.brand.success + '20',
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: 6,
+  },
+  activeBadgeText: {
+    ...typography.small,
+    color: colors.brand.success,
+    fontWeight: '600',
+  },
+  dataSharesList: {
+    gap: spacing.md,
+  },
+  dataShareItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md,
+    borderRadius: 12,
+    backgroundColor: colors.background.card,
+    borderWidth: 1,
+    borderColor: colors.border.primary,
+  },
+  dataShareInfo: {
+    flex: 1,
+  },
+  dataShareName: {
+    ...typography.body,
+    fontWeight: '600',
+    color: colors.text.primary,
+    marginBottom: spacing.xs,
+  },
+  dataShareDescription: {
+    ...typography.small,
+    color: colors.text.secondary,
+  },
+  dataShareEarnings: {
+    ...typography.body,
+    fontWeight: '700',
+    color: colors.brand.accent,
+  },
+  explainerItem: {
+    flexDirection: 'row',
+    marginBottom: spacing.lg,
+    gap: spacing.md,
+  },
+  explainerNumber: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.brand.accent + '20',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  explainerNumberText: {
+    fontSize: 20,
+  },
+  explainerContent: {
+    flex: 1,
+  },
+  explainerTitle: {
+    ...typography.body,
+    fontWeight: '600',
+    color: colors.text.primary,
+    marginBottom: spacing.xs,
+  },
+  explainerText: {
+    ...typography.small,
+    color: colors.text.secondary,
+    lineHeight: 18,
+  },
+  benefitsList: {
+    gap: spacing.md,
+  },
+  benefitItem: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.md,
+  },
+  benefitText: {
+    ...typography.body,
+    color: colors.text.primary,
+    flex: 1,
+    paddingTop: spacing.xs,
+  },
+  buttonContainer: {
+    paddingHorizontal: spacing.lg,
+    gap: spacing.md,
+  },
+  primaryButton: {
+    backgroundColor: colors.brand.accent,
+    paddingVertical: spacing.lg,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  primaryButtonText: {
+    ...typography.body,
+    fontWeight: '700',
+    color: colors.background.primary,
+  },
+  secondaryButton: {
+    backgroundColor: colors.background.card,
+    paddingVertical: spacing.lg,
+    borderRadius: 12,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: colors.border.primary,
+  },
+  secondaryButtonText: {
+    ...typography.body,
+    fontWeight: '700',
+    color: colors.text.primary,
+  },
+  bottomSpacing: {
+    height: spacing.xl,
+  },
+});
