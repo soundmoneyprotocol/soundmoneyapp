@@ -14,6 +14,8 @@ import { DashboardScreen } from '../screens/DashboardScreen';
 import { MusicGenresScreen } from '../screens/MusicGenresScreen';
 import { AllGenresScreen } from '../screens/AllGenresScreen';
 import { UploadMusicScreen } from '../screens/UploadMusicScreen';
+import { DataMonetizationScreen } from '../screens/DataMonetizationScreen';
+import { LeaderboardScreen } from '../screens/LeaderboardScreen';
 import { AnalyticsScreen } from '../screens/AnalyticsScreen';
 import { LiveEventsScreen } from '../screens/LiveEventsScreen';
 import { EarnScreen } from '../screens/EarnScreen';
@@ -26,6 +28,9 @@ import { CommunityScreen } from '../screens/CommunityScreen';
 import { ContentCommunityGuidelinesScreen } from '../screens/ContentCommunityGuidelinesScreen';
 import { TechnicalSupportScreen } from '../screens/TechnicalSupportScreen';
 import { FeedScreen } from '../screens/FeedScreen';
+import { PlaylistsScreen } from '../screens/PlaylistsScreen';
+import { DownloadsScreen } from '../screens/DownloadsScreen';
+import { PlayHistoryScreen } from '../screens/PlayHistoryScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createStackNavigator();
@@ -45,6 +50,11 @@ const AccountStack = () => {
       <Stack.Screen name="FeaturedArtists" component={FeaturedArtistsScreen} />
       <Stack.Screen name="Community" component={CommunityScreen} />
       <Stack.Screen name="Feed" component={FeedScreen} />
+      <Stack.Screen name="Playlists" component={PlaylistsScreen} />
+      <Stack.Screen name="Downloads" component={DownloadsScreen} />
+      <Stack.Screen name="PlayHistory" component={PlayHistoryScreen} />
+      <Stack.Screen name="DataMonetization" component={DataMonetizationScreen} />
+      <Stack.Screen name="Leaderboard" component={LeaderboardScreen} />
     </Stack.Navigator>
   );
 };

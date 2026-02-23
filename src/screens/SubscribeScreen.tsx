@@ -18,18 +18,93 @@ import { EnrollmentApplication } from '../services/earningsEnrollmentService';
 
 const { width } = Dimensions.get('window');
 
+interface StreamingReward {
+  id: string;
+  rank: number;
+  artistName: string;
+  artistHandle: string;
+  trackName: string;
+  totalStreams: number;
+  artistEarned: number; // BZY
+  listenersEarned: number; // BZY
+  listenerCount: number;
+  dailyGrowth: number; // percentage
+  icon: string;
+}
+
 export const SubscribeScreen = () => {
   const [activeSeason, setActiveSeason] = useState('Season4');
   const [enrollmentModalVisible, setEnrollmentModalVisible] = useState(false);
 
   const seasons = ['Season4', 'Season3', 'Season2'];
 
-  const leaderboardData = [
-    { name: '@MULTAN', rank: '#1', score: '658365', avatar: 'M' },
-    { name: '@CREZZANG', rank: '#2', score: '336691', avatar: 'C' },
-    { name: '@EIRRAN.ETH', rank: '#3', score: '422300', avatar: 'E' },
-    { name: '@DEGENFANS', rank: '#4', score: '522506', avatar: 'D' },
-    { name: '@HANIASAH', rank: '#5', score: '997057', avatar: 'H' },
+  // Dynamic streaming rewards data
+  const streamingRewardsData: StreamingReward[] = [
+    {
+      id: '1',
+      rank: 1,
+      artistName: 'Luna Dreams',
+      artistHandle: '@luna_dreams',
+      trackName: 'Midnight Echo',
+      totalStreams: 15847,
+      artistEarned: 2847.55, // $0.01 * 284,755 seconds
+      listenersEarned: 1895.32,
+      listenerCount: 3456,
+      dailyGrowth: 12.5,
+      icon: '🌙',
+    },
+    {
+      id: '2',
+      rank: 2,
+      artistName: 'Sonic Waves',
+      artistHandle: '@sonic_waves',
+      trackName: 'Electric Pulse',
+      totalStreams: 13204,
+      artistEarned: 2156.78,
+      listenersEarned: 1654.23,
+      listenerCount: 2987,
+      dailyGrowth: 9.8,
+      icon: '⚡',
+    },
+    {
+      id: '3',
+      rank: 3,
+      artistName: 'Vinyl Groove',
+      artistHandle: '@vinyl_groove',
+      trackName: 'Retro Vibes',
+      totalStreams: 11956,
+      artistEarned: 1847.34,
+      listenersEarned: 1456.78,
+      listenerCount: 2654,
+      dailyGrowth: 8.3,
+      icon: '💿',
+    },
+    {
+      id: '4',
+      rank: 4,
+      artistName: 'Urban Soul',
+      artistHandle: '@urban_soul',
+      trackName: 'City Lights',
+      totalStreams: 10832,
+      artistEarned: 1654.87,
+      listenersEarned: 1287.45,
+      listenerCount: 2341,
+      dailyGrowth: 7.2,
+      icon: '🌃',
+    },
+    {
+      id: '5',
+      rank: 5,
+      artistName: 'Crystal Synth',
+      artistHandle: '@crystal_synth',
+      trackName: 'Digital Dreams',
+      totalStreams: 9745,
+      artistEarned: 1456.78,
+      listenersEarned: 1123.56,
+      listenerCount: 2087,
+      dailyGrowth: 6.9,
+      icon: '🔮',
+    },
   ];
 
   const onboardingCards = [
@@ -104,7 +179,7 @@ export const SubscribeScreen = () => {
   const renderLeaderboardHeader = () => (
     <View style={styles.leaderboardHeader}>
       <Text style={[styles.headerTitle, { color: colors.text.primary }]}>
-        Leaderboard
+        🏆 Streaming Rewards
       </Text>
       <View style={styles.seasonSelector}>
         {seasons.map((season) => (
@@ -134,29 +209,35 @@ export const SubscribeScreen = () => {
     </View>
   );
 
-  const renderLeaderboardItem = (item: any, index: number) => (
-    <View key={index} style={[styles.leaderboardItem, { backgroundColor: colors.background.card }]}>
-      <View style={styles.rankContainer}>
-        <Text style={[styles.rank, { color: colors.brand.accent }]}>
-          {item.rank}
+  const renderStreamingRewardItem = (item: StreamingReward) => (
+    <View key={item.id} style={[styles.rewardItem, { backgroundColor: colors.background.card }]}>
+      {/* Rank Badge */}
+      <View style={styles.rankBadge}>
+        <Text style={styles.rankIcon}>
+          {item.rank === 1 ? '🥇' : item.rank === 2 ? '🥈' : item.rank === 3 ? '🥉' : `#${item.rank}`}
         </Text>
       </View>
 
-      <View style={[styles.avatar, { backgroundColor: colors.brand.primary }]}>
-        <Text style={[styles.avatarText, { color: colors.background.primary }]}>
-          {item.avatar}
-        </Text>
+      {/* Artist Info */}
+      <View style={styles.artistInfo}>
+        <Text style={styles.artistIcon}>{item.icon}</Text>
+        <View style={styles.artistDetails}>
+          <Text style={[styles.artistName, { color: colors.text.primary }]}>
+            {item.artistName}
+          </Text>
+          <Text style={[styles.trackName, { color: colors.text.secondary }]}>
+            {item.trackName}
+          </Text>
+          <Text style={[styles.artistHandle, { color: colors.brand.accent }]}>
+            {item.artistHandle}
+          </Text>
+        </View>
       </View>
 
-      <View style={styles.userInfo}>
-        <Text style={[styles.userName, { color: colors.text.primary }]}>
-          {item.name}
-        </Text>
-      </View>
-
-      <View style={styles.scoreContainer}>
-        <Text style={[styles.score, { color: colors.text.primary }]}>
-          {item.score}
+      {/* Growth Indicator */}
+      <View style={styles.growthContainer}>
+        <Text style={[styles.growthText, { color: colors.brand.success }]}>
+          +{item.dailyGrowth}%
         </Text>
       </View>
     </View>
@@ -216,21 +297,78 @@ export const SubscribeScreen = () => {
         {/* Header */}
         {renderLeaderboardHeader()}
 
+        {/* Info Card */}
+        <View style={[styles.infoCard, { backgroundColor: colors.brand.accent + '15' }]}>
+          <Ionicons name="information-circle" size={20} color={colors.brand.accent} />
+          <Text style={[styles.infoText, { color: colors.text.secondary }]}>
+            Artists earn $0.01 per second their tracks are streamed. Listeners earn based on artist pricing and listening time.
+          </Text>
+        </View>
+
         {/* Search Bar */}
         <View style={styles.searchContainer}>
           <View style={[styles.searchBox, { backgroundColor: colors.background.card }]}>
             <Ionicons name="search" size={20} color={colors.text.secondary} />
             <TextInput
-              placeholder="Search creators..."
+              placeholder="Search artists..."
               placeholderTextColor={colors.text.secondary}
               style={[styles.searchInput, { color: colors.text.primary }]}
             />
           </View>
         </View>
 
-        {/* Leaderboard */}
-        <View style={styles.leaderboard}>
-          {leaderboardData.map(renderLeaderboardItem)}
+        {/* Streaming Rewards List */}
+        <View style={styles.rewardsList}>
+          {streamingRewardsData.map(renderStreamingRewardItem)}
+        </View>
+
+        {/* Earnings Breakdown Section */}
+        <View style={styles.earningsSection}>
+          <Text style={[styles.sectionTitle, { color: colors.text.primary }]}>
+            💰 Top Earning Tracks
+          </Text>
+          {streamingRewardsData.slice(0, 3).map((item) => (
+            <View key={item.id} style={[styles.earningsCard, { backgroundColor: colors.background.card }]}>
+              <View style={styles.earningsHeader}>
+                <View>
+                  <Text style={[styles.earningsTrackName, { color: colors.text.primary }]}>
+                    {item.trackName}
+                  </Text>
+                  <Text style={[styles.earningsArtist, { color: colors.text.secondary }]}>
+                    by {item.artistName}
+                  </Text>
+                </View>
+                <Text style={[styles.streamsCount, { color: colors.brand.accent }]}>
+                  {item.totalStreams.toLocaleString()} plays
+                </Text>
+              </View>
+              <View style={styles.earningsBreakdown}>
+                <View style={styles.earningItem}>
+                  <Text style={[styles.earningLabel, { color: colors.text.secondary }]}>
+                    Artist Earned
+                  </Text>
+                  <Text style={[styles.earningValue, { color: colors.brand.accent }]}>
+                    {item.artistEarned.toFixed(2)} BZY
+                  </Text>
+                  <Text style={[styles.earningSubtext, { color: colors.text.secondary }]}>
+                    ($0.01/sec)
+                  </Text>
+                </View>
+                <View style={styles.divider} />
+                <View style={styles.earningItem}>
+                  <Text style={[styles.earningLabel, { color: colors.text.secondary }]}>
+                    Listeners Earned
+                  </Text>
+                  <Text style={[styles.earningValue, { color: colors.brand.secondary }]}>
+                    {item.listenersEarned.toFixed(2)} BZY
+                  </Text>
+                  <Text style={[styles.earningSubtext, { color: colors.text.secondary }]}>
+                    {item.listenerCount} listeners
+                  </Text>
+                </View>
+              </View>
+            </View>
+          ))}
         </View>
 
         {/* Onboarding Cards */}
@@ -307,6 +445,21 @@ const styles = StyleSheet.create({
     ...typography.body,
     fontWeight: '600',
   },
+  infoCard: {
+    flexDirection: 'row',
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.md,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md,
+    borderRadius: 8,
+    gap: spacing.md,
+    alignItems: 'flex-start',
+  },
+  infoText: {
+    ...typography.small,
+    flex: 1,
+    paddingTop: spacing.xs,
+  },
   searchContainer: {
     paddingHorizontal: spacing.lg,
     marginBottom: spacing.lg,
@@ -322,58 +475,126 @@ const styles = StyleSheet.create({
     flex: 1,
     ...typography.body,
   },
-  leaderboard: {
+  rewardsList: {
     paddingHorizontal: spacing.lg,
-    gap: spacing.sm,
+    gap: spacing.md,
     marginBottom: spacing.xl,
   },
-  leaderboardItem: {
+  rewardItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: spacing.lg,
-    borderRadius: 16,
+    padding: spacing.md,
+    borderRadius: 12,
     gap: spacing.md,
   },
-  rankContainer: {
-    width: 32,
-  },
-  rank: {
-    ...typography.h4,
-    fontWeight: '700',
-  },
-  avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+  rankBadge: {
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    backgroundColor: colors.brand.accent + '20',
+    borderRadius: 8,
     alignItems: 'center',
-    justifyContent: 'center',
+    minWidth: 40,
   },
-  avatarText: {
-    ...typography.h4,
+  rankIcon: {
+    fontSize: 16,
     fontWeight: '700',
   },
-  userInfo: {
+  artistInfo: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  artistIcon: {
+    fontSize: 32,
+  },
+  artistDetails: {
     flex: 1,
   },
-  userName: {
+  artistName: {
     ...typography.body,
+    fontWeight: '700',
+    marginBottom: spacing.xs,
+  },
+  trackName: {
+    ...typography.small,
+    fontStyle: 'italic',
+    marginBottom: spacing.xs,
+  },
+  artistHandle: {
+    ...typography.small,
     fontWeight: '600',
   },
-  scoreContainer: {
+  growthContainer: {
     alignItems: 'flex-end',
   },
-  score: {
+  growthText: {
     ...typography.body,
     fontWeight: '700',
   },
-  onboardingSection: {
+  earningsSection: {
+    paddingHorizontal: spacing.lg,
     marginBottom: spacing.xl,
   },
   sectionTitle: {
     ...typography.h2,
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: 0,
     marginBottom: spacing.lg,
     fontWeight: '600',
+  },
+  earningsCard: {
+    padding: spacing.md,
+    borderRadius: 12,
+    marginBottom: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border.primary,
+  },
+  earningsHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: spacing.md,
+  },
+  earningsTrackName: {
+    ...typography.body,
+    fontWeight: '700',
+    marginBottom: spacing.xs,
+  },
+  earningsArtist: {
+    ...typography.small,
+  },
+  streamsCount: {
+    ...typography.body,
+    fontWeight: '600',
+  },
+  earningsBreakdown: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  earningItem: {
+    flex: 1,
+  },
+  divider: {
+    width: 1,
+    height: 60,
+    backgroundColor: colors.border.primary,
+  },
+  earningLabel: {
+    ...typography.small,
+    marginBottom: spacing.xs,
+  },
+  earningValue: {
+    ...typography.body,
+    fontWeight: '700',
+    marginBottom: spacing.xs,
+  },
+  earningSubtext: {
+    ...typography.small,
+    fontSize: 10,
+  },
+  onboardingSection: {
+    marginBottom: spacing.xl,
   },
   horizontalScroll: {
     paddingHorizontal: spacing.lg,

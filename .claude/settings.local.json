@@ -73,7 +73,9 @@
       "Bash(echo === MusicGenresScreen changes ===:*)",
       "Bash(node:*)",
       "Bash(gh repo:*)",
-      "Bash(cd:*)"
+      "Bash(cd:*)",
+      "Bash(git fetch:*)",
+      "Bash(wc:*)"
     ],
     "deny": [],
     "ask": []
