@@ -495,19 +495,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   metricIcon: {
-    fontSize: 32,
-    marginBottom: spacing.sm,
+    fontSize: 28,
+    marginBottom: spacing.xs,
   },
   metricLabel: {
     ...typography.small,
+    fontSize: 12,
     color: colors.text.secondary,
-    marginBottom: spacing.sm,
+    marginBottom: spacing.xs,
+    textAlign: 'center',
   },
   metricValue: {
-    ...typography.heading,
-    fontSize: 20,
+    ...typography.body,
+    fontSize: 16,
     fontWeight: '700',
     color: colors.brand.accent,
+    marginTop: spacing.xs,
   },
   section: {
     paddingHorizontal: spacing.lg,
