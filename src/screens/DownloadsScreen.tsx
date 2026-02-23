@@ -145,51 +145,68 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
     }
   };
 
+  const [selectedTrackForDownload, setSelectedTrackForDownload] = useState<DownloadedTrack | null>(null);
+  const [showSaveModal, setShowSaveModal] = useState(false);
+
+  const handleDownloadPress = (track: DownloadedTrack) => {
+    if (!track.isDownloadedToDevice) {
+      setSelectedTrackForDownload(track);
+      setShowSaveModal(true);
+    }
+  };
+
+  const handleConfirmDownload = async () => {
+    if (selectedTrackForDownload) {
+      setShowSaveModal(false);
+      await downloadTrackToDevice(selectedTrackForDownload);
+      setSelectedTrackForDownload(null);
+    }
+  };
+
   const renderDownloadItem = ({ item }: { item: DownloadedTrack }) => (
     <View style={styles.downloadItem}>
       <TouchableOpacity
         style={styles.trackTouchable}
         onPress={() => handlePlayTrack(item)}
+        activeOpacity={0.7}
       >
         <View style={styles.trackIcon}>
           <Text style={styles.trackIconEmoji}>{item.icon}</Text>
         </View>
 
-        <View style={styles.trackInfo}>
+        <View style={styles.trackInfoContainer}>
           <Text style={styles.trackTitle}>{item.title}</Text>
           <Text style={styles.trackArtist}>
             {item.artist} • {item.duration}
           </Text>
           <Text style={styles.downloadDate}>
-            {item.isDownloadedToDevice ? '✅ Downloaded' : `Purchased ${item.downloadedAt}`}
+            {item.isDownloadedToDevice ? '✅ Downloaded to iPhone' : `Purchased ${item.downloadedAt}`}
           </Text>
         </View>
       </TouchableOpacity>
 
-      <View style={styles.actionButtons}>
-        <TouchableOpacity
+      <TouchableOpacity
+        style={[
+          styles.downloadButton,
+          item.isDownloadedToDevice && styles.downloadedButton,
+        ]}
+        onPress={() => handleDownloadPress(item)}
+        disabled={item.isDownloadedToDevice}
+      >
+        <Ionicons
+          name={item.isDownloadedToDevice ? 'checkmark-circle' : 'cloud-download'}
+          size={18}
+          color={item.isDownloadedToDevice ? colors.brand.success : colors.brand.accent}
+        />
+        <Text
           style={[
-            styles.downloadButton,
-            item.isDownloadedToDevice && styles.downloadedButton,
+            styles.downloadButtonText,
+            item.isDownloadedToDevice && styles.downloadedButtonText,
           ]}
-          onPress={() => downloadTrackToDevice(item)}
-          disabled={item.isDownloadedToDevice}
         >
-          <Ionicons
-            name={item.isDownloadedToDevice ? 'checkmark-circle' : 'download'}
-            size={20}
-            color={item.isDownloadedToDevice ? colors.brand.success : colors.brand.accent}
-          />
-          <Text
-            style={[
-              styles.downloadButtonText,
-              item.isDownloadedToDevice && styles.downloadedButtonText,
-            ]}
-          >
-            {item.isDownloadedToDevice ? 'Downloaded' : 'Download'}
-          </Text>
-        </TouchableOpacity>
-      </View>
+          {item.isDownloadedToDevice ? 'Saved' : 'Save to iPhone'}
+        </Text>
+      </TouchableOpacity>
     </View>
   );
 
@@ -342,6 +359,71 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
               </View>
             </View>
           </View>
+        {/* Save to iPhone Modal */}
+        <Modal
+          visible={showSaveModal}
+          transparent={true}
+          animationType="slide"
+        >
+          <View style={styles.modalOverlay}>
+            <View style={styles.saveModalContent}>
+              <View style={styles.saveModalHeader}>
+                <Text style={styles.saveModalTitle}>Save to iPhone</Text>
+                <TouchableOpacity
+                  onPress={() => setShowSaveModal(false)}
+                  style={styles.saveModalCloseButton}
+                >
+                  <Ionicons name="close" size={24} color={colors.text.primary} />
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.saveModalBody}>
+                <Text style={styles.saveModalIcon}>📱</Text>
+                <Text style={styles.saveModalTrackTitle}>
+                  {selectedTrackForDownload?.title}
+                </Text>
+                <Text style={styles.saveModalArtist}>
+                  {selectedTrackForDownload?.artist}
+                </Text>
+
+                <View style={styles.saveModalInfo}>
+                  <Ionicons name="information-circle" size={20} color={colors.brand.accent} />
+                  <Text style={styles.saveModalInfoText}>
+                    This will add the track to your iPhone's Music Library in the "SoundMoney Music" album
+                  </Text>
+                </View>
+
+                <View style={styles.saveModalDetails}>
+                  <View style={styles.detailRow}>
+                    <Text style={styles.detailLabel}>Duration:</Text>
+                    <Text style={styles.detailValue}>{selectedTrackForDownload?.duration}</Text>
+                  </View>
+                  <View style={styles.detailRow}>
+                    <Text style={styles.detailLabel}>Size:</Text>
+                    <Text style={styles.detailValue}>~3.2 MB</Text>
+                  </View>
+                </View>
+              </View>
+
+              <View style={styles.saveModalActions}>
+                <TouchableOpacity
+                  style={styles.cancelButton}
+                  onPress={() => setShowSaveModal(false)}
+                >
+                  <Text style={styles.cancelButtonText}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.confirmButton}
+                  onPress={handleConfirmDownload}
+                >
+                  <Ionicons name="cloud-download" size={20} color={colors.background.primary} />
+                  <Text style={styles.confirmButtonText}>Save to iPhone</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </Modal>
+
         </Modal>
       </LinearGradient>
     </SafeAreaView>
@@ -469,11 +551,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border.primary,
     overflow: 'hidden',
+    paddingBottom: spacing.md,
   },
   trackTouchable: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     padding: spacing.md,
+    paddingBottom: spacing.sm,
     gap: spacing.md,
   },
   trackIcon: {
@@ -487,7 +571,7 @@ const styles = StyleSheet.create({
   trackIconEmoji: {
     fontSize: 24,
   },
-  trackInfo: {
+  trackInfoContainer: {
     flex: 1,
   },
   trackTitle: {
@@ -506,21 +590,16 @@ const styles = StyleSheet.create({
     color: colors.brand.accent,
     fontSize: 12,
   },
-  actionButtons: {
-    flexDirection: 'row',
-    paddingHorizontal: spacing.md,
-    paddingBottom: spacing.md,
-    gap: spacing.md,
-  },
   downloadButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    marginHorizontal: spacing.md,
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.lg,
     backgroundColor: colors.brand.accent + '20',
     borderRadius: 8,
-    gap: spacing.md,
+    gap: spacing.sm,
   },
   downloadedButton: {
     backgroundColor: colors.brand.success + '20',
@@ -623,5 +702,123 @@ const styles = StyleSheet.create({
   progressStepText: {
     ...typography.body,
     color: colors.text.secondary,
+  },
+  // Save Modal Styles
+  saveModalContent: {
+    backgroundColor: colors.background.card,
+    marginTop: 'auto',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    maxHeight: '75%',
+    overflow: 'hidden',
+  },
+  saveModalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.lg,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border.primary,
+  },
+  saveModalTitle: {
+    ...typography.h3,
+    fontWeight: '700',
+    color: colors.text.primary,
+  },
+  saveModalCloseButton: {
+    padding: spacing.sm,
+  },
+  saveModalBody: {
+    alignItems: 'center',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.xl,
+    gap: spacing.lg,
+  },
+  saveModalIcon: {
+    fontSize: 60,
+    marginBottom: spacing.md,
+  },
+  saveModalTrackTitle: {
+    ...typography.h3,
+    fontWeight: '700',
+    color: colors.text.primary,
+    textAlign: 'center',
+  },
+  saveModalArtist: {
+    ...typography.body,
+    color: colors.text.secondary,
+    textAlign: 'center',
+  },
+  saveModalInfo: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    backgroundColor: colors.brand.accent + '10',
+    borderRadius: 12,
+    padding: spacing.md,
+    gap: spacing.md,
+  },
+  saveModalInfoText: {
+    ...typography.small,
+    color: colors.text.secondary,
+    flex: 1,
+  },
+  saveModalDetails: {
+    width: '100%',
+    backgroundColor: colors.background.tertiary,
+    borderRadius: 12,
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  detailRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  detailLabel: {
+    ...typography.small,
+    color: colors.text.secondary,
+  },
+  detailValue: {
+    ...typography.small,
+    fontWeight: '600',
+    color: colors.text.primary,
+  },
+  saveModalActions: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.lg,
+  },
+  cancelButton: {
+    flex: 1,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    borderWidth: 2,
+    borderColor: colors.border.primary,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cancelButtonText: {
+    ...typography.body,
+    fontWeight: '600',
+    color: colors.text.primary,
+  },
+  confirmButton: {
+    flex: 1,
+    flexDirection: 'row',
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    backgroundColor: colors.brand.accent,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+  },
+  confirmButtonText: {
+    ...typography.body,
+    fontWeight: '600',
+    color: colors.background.primary,
   },
 });
