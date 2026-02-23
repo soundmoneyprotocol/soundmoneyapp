@@ -264,10 +264,11 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
         onClose={() => setProfileCreationModalVisible(false)}
         navigation={navigation}
         onComplete={() => {
-          console.log('✅ Profile creation completed - automatically opening MyProfile');
-          // After profile is created and modal closes, automatically open MyProfile modal
+          console.log('✅ Profile creation completed - navigating to Music Genres');
+          setProfileCreationModalVisible(false);
+          // After profile is created, navigate to Music Genres
           setTimeout(() => {
-            setMyProfileModalVisible(true);
+            navigation.navigate('MusicGenres');
           }, 300);
         }}
       />
