@@ -16,6 +16,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, typography } from '../theme/colors';
 import * as FileSystem from 'expo-file-system';
+import { PlayHistoryService, PlaySession } from '../services/playHistoryService';
 import * as MediaLibrary from 'expo-media-library';
 
 interface DownloadedTrack {
@@ -66,9 +67,28 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
     }
   }, [route?.params?.trackId]);
 
-  const handlePlayTrack = (track: DownloadedTrack) => {
+  const handlePlayTrack = async (track: DownloadedTrack) => {
     console.log('▶️ Playing track:', track.title);
-    Alert.alert('Now Playing', `Playing: ${track.title} by ${track.artist}`);
+    
+    // Start play session tracking
+    const playSession = await PlayHistoryService.startPlaySession(
+      track.id,
+      track.title,
+      track.artist,
+      parseInt(track.duration.split(':')[0]) * 60 + parseInt(track.duration.split(':')[1]) // convert MM:SS to seconds
+    );
+    
+    // Simulate play for 5 seconds as demo (in production, this would be real audio player)
+    await new Promise(resolve => setTimeout(resolve, 5000));
+    
+    // End play session
+    await PlayHistoryService.endPlaySession(playSession, 5);
+    
+    Alert.alert(
+      'Now Playing',
+      `Playing: ${track.title} by ${track.artist}\n\n💰 You earned ~${(5 * 0.01 / 0.50).toFixed(2)} BZY from this play!`,
+      [{ text: 'Great!', style: 'default' }]
+    );
   };
 
   const downloadTrackToDevice = async (track: DownloadedTrack) => {
