@@ -92,6 +92,13 @@ export const MoreScreen: React.FC<MoreScreenProps> = ({ navigation }) => {
           action: () => navigation?.navigate('Feed'),
         },
         {
+          title: 'My Downloads',
+          subtitle: 'Downloaded music files and tracks',
+          emoji: '📥',
+          type: 'navigation',
+          action: () => navigation?.navigate('Downloads'),
+        },
+        {
           title: 'Subscription',
           subtitle: 'Manage your subscription plan',
           emoji: '💳',
