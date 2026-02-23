@@ -29,6 +29,7 @@ import { ContentCommunityGuidelinesScreen } from '../screens/ContentCommunityGui
 import { TechnicalSupportScreen } from '../screens/TechnicalSupportScreen';
 import { FeedScreen } from '../screens/FeedScreen';
 import { PlaylistsScreen } from '../screens/PlaylistsScreen';
+import { DownloadsScreen } from '../screens/DownloadsScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createStackNavigator();
@@ -49,6 +50,7 @@ const AccountStack = () => {
       <Stack.Screen name="Community" component={CommunityScreen} />
       <Stack.Screen name="Feed" component={FeedScreen} />
       <Stack.Screen name="Playlists" component={PlaylistsScreen} />
+      <Stack.Screen name="Downloads" component={DownloadsScreen} />
       <Stack.Screen name="DataMonetization" component={DataMonetizationScreen} />
       <Stack.Screen name="Leaderboard" component={LeaderboardScreen} />
     </Stack.Navigator>

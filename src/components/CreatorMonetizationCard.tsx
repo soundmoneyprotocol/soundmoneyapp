@@ -54,7 +54,17 @@ export const CreatorMonetizationCard: React.FC<CreatorMonetizationCardProps> = (
 
   const handleTrackPurchase = (trackId: string, amount: number) => {
     console.log(`🎵 Purchased track ${trackId} for $${amount}`);
+    // Close track modal after successful purchase
+    setShowTrackModal(false);
+    // Navigate to Downloads screen after a brief delay
+    setTimeout(() => {
+      navigation?.navigate('Account', {
+        screen: 'Downloads',
+        params: { trackId },
+      });
+    }, 500);
   };
+
 
   const handlePoolContribution = (amount: number) => {
     console.log(`💎 Contributed ${amount} BZY to pool`);

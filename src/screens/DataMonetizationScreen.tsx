@@ -73,10 +73,19 @@ export const DataMonetizationScreen: React.FC<DataMonetizationScreenProps> = ({
   };
 
   const handlePrivacyToolsClose = () => {
-    console.log('✅ Privacy Tools closed');
+    console.log('✅ Privacy Tools closed - navigating to Leaderboard');
     setShowPrivacyTools(false);
-    // Mark as completed to show next button
+    // Mark as completed
     setPrivacyToolsCompleted(true);
+    // Auto-navigate to Leaderboard after privacy settings are saved
+    setTimeout(() => {
+      navigation?.navigate('Account', {
+        screen: 'Leaderboard',
+        params: {
+          from: 'data-monetization',
+        },
+      });
+    }, 800);
   };
 
   const handleContinueToLeaderboard = () => {
