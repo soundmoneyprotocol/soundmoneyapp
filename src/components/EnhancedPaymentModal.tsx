@@ -408,14 +408,27 @@ export const EnhancedPaymentModal: React.FC<EnhancedPaymentModalProps> = ({
                 postalCodeEnabled={true}
                 placeholders={{
                   number: '4242 4242 4242 4242',
+                  expiry: '12/25',
+                  cvc: '123',
+                  postalCode: '12345',
                 }}
                 cardStyle={styles.card}
                 style={styles.cardField}
                 onCardChange={(cardDetails) => {
+                  console.log('Card details:', cardDetails);
                   setCardComplete(cardDetails.complete);
                 }}
                 disabled={isProcessing}
               />
+
+              {/* Test Card Information */}
+              <View style={styles.testCardInfo}>
+                <Text style={styles.testCardTitle}>💳 Test Card Information</Text>
+                <Text style={styles.testCardText}>Number: 4242 4242 4242 4242</Text>
+                <Text style={styles.testCardText}>Expiry: Any future date (e.g., 12/25)</Text>
+                <Text style={styles.testCardText}>CVC: Any 3 digits (e.g., 123)</Text>
+                <Text style={styles.testCardText}>Postal Code: Any 5+ digits (e.g., 12345)</Text>
+              </View>
             </View>
           )}
 
@@ -712,6 +725,25 @@ const styles = StyleSheet.create({
   footer: {
     paddingVertical: spacing.lg,
     marginBottom: spacing.xl,
+  testCardInfo: {
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md,
+    borderRadius: 8,
+    backgroundColor: colors.brand.accent + '10',
+    marginBottom: spacing.md,
+  },
+  testCardTitle: {
+    ...typography.body,
+    fontWeight: '600',
+    color: colors.text.primary,
+    marginBottom: spacing.sm,
+  },
+  testCardText: {
+    ...typography.small,
+    color: colors.text.secondary,
+    marginBottom: spacing.xs,
+    fontFamily: 'monospace',
+  },
   },
   footerText: {
     ...typography.small,
