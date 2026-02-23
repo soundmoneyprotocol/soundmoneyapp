@@ -140,15 +140,13 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({
 
   const handleExploreMore = () => {
     console.log('📊 Viewing all leaderboards');
-    // Navigate to Subscribe screen (full leaderboards)
-    navigation?.navigate('Home', {
-      screen: 'Subscribe',
-    });
+    // Navigate to Seasons tab (Subscribe screen with full leaderboards)
+    navigation?.navigate('Seasons');
   };
 
   const handleGoHome = () => {
     console.log('🏠 Going to home');
-    navigation?.navigate('Home');
+    navigation?.navigate('Seasons');
   };
 
   const renderLeaderboardItem = ({ item }: { item: StreamingReward }) => (
