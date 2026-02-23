@@ -171,9 +171,9 @@ export const SoundMoneyProfileCreationModal: React.FC<SoundMoneyProfileCreationM
 
       Alert.alert('Success', 'Your profile has been created successfully! 🎉', [
         {
-          text: 'Start Streaming',
+          text: 'View My Profile',
           onPress: () => {
-            console.log('✅ Profile creation completed - navigating to Music Genres');
+            console.log('✅ Profile creation completed - closing modal and opening MyProfile');
             onComplete?.();
             onClose();
           },
