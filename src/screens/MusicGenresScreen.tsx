@@ -308,6 +308,65 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
     }
   };
 
+  const stopPaymentStream = async () => {
+    try {
+      // Clear streaming counter interval
+      if (streamingIntervalRef.current) {
+        clearInterval(streamingIntervalRef.current);
+        streamingIntervalRef.current = null;
+      }
+
+      // Stop audio playback
+      await stopPlayback();
+
+      if (paymentStream.isActive && currentTrack && user?.id) {
+        const streamDuration = paymentStream.startTime ? Math.floor((Date.now() - paymentStream.startTime) / 1000) : 0;
+
+        console.log('⏹️  Stopping payment stream');
+        console.log(`Total streamed: ${paymentStream.totalStreamed} BZY`);
+        console.log(`Duration: ${streamDuration} seconds`);
+
+        try {
+          await streamingHistoryService.recordStream(
+            user.id,
+            'music',
+            currentTrack.id,
+            currentTrack.title,
+            currentTrack.artist,
+            paymentStream.totalStreamed,
+            paymentStream.flowRate,
+            streamDuration,
+            paymentStream.recipient
+          );
+          console.log(`✅ Stream recorded in history: ${currentTrack.title}`);
+        } catch (recordError) {
+          console.error('Failed to record stream:', recordError);
+        }
+
+        setPaymentStream({
+          isActive: false,
+          flowRate: '0',
+          totalStreamed: '0',
+          recipient: '',
+        });
+
+        if (currentTrack) {
+          setCurrentTrack({ ...currentTrack, isPlaying: false });
+        }
+
+        // Navigate to Dashboard in Account section after stopping stream
+        console.log('📊 Navigating to Dashboard to view earnings...');
+        setTimeout(() => {
+          navigation.navigate('Account', {
+            screen: 'Dashboard',
+          });
+        }, 500);
+      }
+    } catch (error) {
+      console.error('Failed to stop payment stream:', error);
+    }
+  };
+
   const startStreamingCounter = () => {
     // Clear any existing interval
     if (streamingIntervalRef.current) {
