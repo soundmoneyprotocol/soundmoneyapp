@@ -404,7 +404,7 @@ Transaction ID: ${purchaseData.transactionId}`,
         <View style={styles.header}>
           <View style={styles.logoSection}>
             <View style={styles.logoContainer}>
-              <Text style={styles.bezyLogoBText}>B</Text>
+              <Text style={styles.bezyLogoBText}>₿</Text>
             </View>
             <View style={styles.headerText}>
               <Text style={styles.headerTitle}>A Streaming Token</Text>
