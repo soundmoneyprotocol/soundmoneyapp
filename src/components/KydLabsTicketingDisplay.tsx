@@ -130,7 +130,6 @@ export const KydLabsTicketingDisplay: React.FC<KydLabsTicketingDisplayProps> = (
         <Image
           source={{ uri: event.image.url }}
           style={styles.eventImage}
-          defaultSource={require('../assets/placeholder.png')}
         />
         <LinearGradient
           colors={['transparent', 'rgba(0,0,0,0.8)']}
