@@ -296,7 +296,7 @@ npm run publish                        # Submit to dApp Store
 ### Token Economics
 - **Total BEZY**: Fixed supply
 - **Burn Multiplier**: 10x airdrop on SAGA (4,000 BEZY → 40,000 BEZY)
-- **Streaming Rate**: 0.0015 BZY per second per uploaded track
+- **Fan Earning Rate**: 0.0015 BZY per second per uploaded track
 
 ## 🔐 Security Features
 
