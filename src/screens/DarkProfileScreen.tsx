@@ -21,7 +21,6 @@ import { MyProfileModal } from '../components/MyProfileModal';
 import { ChatModal } from '../components/ChatModal';
 import { WalletConnectionModal } from '../components/WalletConnectionModal';
 import { SoundMoneyProfileCreationModal } from '../components/SoundMoneyProfileCreationModal';
-import { ReferralModal } from '../components/ReferralModal';
 import { TapestryProfileDisplay } from '../components/TapestryProfileDisplay';
 import { TapestryUserSearchModal } from '../components/TapestryUserSearchModal';
 
@@ -49,7 +48,6 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
   const [chatModalVisible, setChatModalVisible] = useState(false);
   const [walletModalVisible, setWalletModalVisible] = useState(false);
   const [profileCreationModalVisible, setProfileCreationModalVisible] = useState(false);
-  const [referralModalVisible, setReferralModalVisible] = useState(false);
   const [tapestryProfileVisible, setTapestryProfileVisible] = useState(false);
   const [userSearchVisible, setUserSearchVisible] = useState(false);
 
@@ -116,12 +114,6 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
       title: 'Search Users',
       icon: 'search-outline',
       action: () => setUserSearchVisible(true),
-    },
-    {
-      id: 'referrals',
-      title: 'Refer Friends',
-      icon: 'share-social-outline',
-      action: () => setReferralModalVisible(true),
     },
     {
       id: 'uploads',
@@ -292,12 +284,6 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
       <WalletConnectionModal
         visible={walletModalVisible}
         onClose={() => setWalletModalVisible(false)}
-      />
-
-      {/* Referral Modal */}
-      <ReferralModal
-        visible={referralModalVisible}
-        onClose={() => setReferralModalVisible(false)}
       />
 
       {/* Tapestry Profile Display */}
