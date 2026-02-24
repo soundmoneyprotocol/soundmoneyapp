@@ -345,9 +345,6 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
     }, 1000);
   };
 
-      });
-    }, 1000);
-  };
 
 
 
