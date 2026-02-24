@@ -1,0 +1,75 @@
+{
+  "cli": {
+    "version": ">= 5.0.0"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal"
+    },
+    "preview": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk",
+        "gradleCommand": "./gradlew assembleRelease"
+      },
+      "ios": {
+        "buildType": "simulator"
+      }
+    },
+    "production": {
+      "distribution": "store",
+      "android": {
+        "buildType": "apk",
+        "gradleCommand": "./gradlew bundleRelease"
+      },
+      "ios": {
+        "buildType": "archive"
+      }
+    },
+    "dapp-store": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk",
+        "gradleCommand": "./gradlew assembleRelease",
+        "withoutCredentials": false,
+        "applicationIdSuffix": ""
+      },
+      "ios": {
+        "buildType": "archive"
+      },
+      "env": {
+        "EXPO_USE_EAS_BUILD": "1"
+      }
+    },
+    "saga-store": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk",
+        "gradleCommand": "./gradlew assembleRelease",
+        "image": "latest",
+        "withoutCredentials": false,
+        "applicationIdSuffix": ""
+      },
+      "env": {
+        "EXPO_USE_EAS_BUILD": "1",
+        "EXPO_ANDROID_KEYSTORE_PASSWORD": "$ANDROID_KEYSTORE_PASSWORD",
+        "EXPO_ANDROID_KEY_PASSWORD": "$ANDROID_KEY_PASSWORD"
+      }
+    }
+  },
+  "submit": {
+    "production": {
+      "android": {
+        "serviceAccountKeyPath": "./path/to/service-account-key.json",
+        "track": "internal"
+      }
+    },
+    "dapp-store": {
+      "android": {
+        "serviceAccountKeyPath": "./path/to/dapp-store-service-account.json",
+        "track": "internal"
+      }
+    }
+  }
+}

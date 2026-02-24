@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "SoundMoneyApp",
-    "slug": "SoundMoneyApp",
-    "scheme": "soundmoneyapp",
+    "name": "SoundMoney",
+    "slug": "soundmoney",
+    "scheme": "soundmoney",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/soundmoneylogo.png",
@@ -17,16 +17,16 @@
       [
         "expo-web-browser",
         {
-          "nativeRedirectAndroidScheme": "soundmoneyapp"
+          "nativeRedirectAndroidScheme": "soundmoney"
         }
       ]
     ],
     "deepLinking": {
-      "scheme": "soundmoneyapp",
+      "scheme": "soundmoney",
       "prefixes": [
-        "soundmoneyapp://",
-        "exp://soundmoney.io",
-        "https://soundmoney.io"
+        "soundmoney://",
+        "exp://soundmoneyprotocol.xyz",
+        "https://soundmoneyprotocol.xyz"
       ],
       "config": {
         "screens": {
@@ -42,8 +42,9 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.soundmoney.app",
-      "scheme": "soundmoneyapp"
+      "bundleIdentifier": "com.soundmoneyprotocol.soundmoney",
+      "scheme": "soundmoney",
+      "buildNumber": "1.0.0"
     },
     "android": {
       "adaptiveIcon": {
@@ -52,11 +53,21 @@
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "scheme": "soundmoneyapp",
-      "package": "com.soundmoney.app"
+      "scheme": "soundmoney",
+      "package": "com.soundmoneyprotocol.soundmoney",
+      "versionCode": 1,
+      "playMarketMetadata": {
+        "releaseStatus": "alpha"
+      }
     },
     "web": {
-      "favicon": "./assets/soundmoneylogo.png"
+      "favicon": "./assets/soundmoneylogo.png",
+      "bundleUrl": "https://soundmoneyprotocol.xyz"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "soundmoney-project"
+      }
     }
   }
 }
