@@ -267,7 +267,7 @@ class TapestryProfileService {
     try {
       console.log(`🎭 Fetching followers for: ${profileId}`);
 
-      const response = await this.makeRequest(`/profile/followers/${startId}&namespace=${this.namespace}`);
+      const response = await this.makeRequest(`/profiles/followers/${profileId}?startId=${startId}&namespace=${this.namespace}`);
 
       const followers: TapestryProfile[] = (response.followers || []).map((f: any) => ({
         id: f.id,
@@ -298,7 +298,7 @@ class TapestryProfileService {
     try {
       console.log(`🎭 Fetching following for: ${profileId}`);
 
-      const response = await this.makeRequest(`/profile/following/${startId}&namespace=${this.namespace}`);
+      const response = await this.makeRequest(`/profiles/following/${profileId}?startId=${startId}&namespace=${this.namespace}`);
 
       const following: TapestryProfile[] = (response.following || []).map((f: any) => ({
         id: f.id,
@@ -346,17 +346,20 @@ class TapestryProfileService {
   }
 
   /**
-   * Follow a profile
+   * Follow a profile using Tapestry API
    */
   async followProfile(followerProfileId: string, targetProfileId: string): Promise<boolean> {
     try {
       console.log(`🎭 Following profile: ${targetProfileId}`);
 
-      await this.makeRequest('/profile/follow', {
+      // Use the /v1/followers endpoint (POST) for follow relationships
+      await this.makeRequest('/followers', {
         method: 'POST',
         body: JSON.stringify({
-          targetProfileId,
-          namespace: this.namespace,
+          startId: followerProfileId,
+          endId: targetProfileId,
+          blockchain: 'SOLANA',
+          execution: 'QUICK_SIGNATURE',
         }),
       });
 
@@ -369,17 +372,19 @@ class TapestryProfileService {
   }
 
   /**
-   * Unfollow a profile
+   * Unfollow a profile using Tapestry API
    */
   async unfollowProfile(followerProfileId: string, targetProfileId: string): Promise<boolean> {
     try {
       console.log(`🎭 Unfollowing profile: ${targetProfileId}`);
 
-      await this.makeRequest('/profile/unfollow', {
-        method: 'POST',
+      // Use the /v1/followers endpoint (DELETE) to unfollow
+      await this.makeRequest('/followers', {
+        method: 'DELETE',
         body: JSON.stringify({
-          targetProfileId,
-          namespace: this.namespace,
+          startId: followerProfileId,
+          endId: targetProfileId,
+          blockchain: 'SOLANA',
         }),
       });
 
@@ -415,32 +420,19 @@ class TapestryProfileService {
   }
 
   /**
-   * Search profiles by username or other criteria
+   * Search profiles
+   * Note: Tapestry API search is limited. Use Supabase storage layer for username search.
+   * This method returns empty array - search is handled by tapestryProfileStorageService
    */
   async searchProfiles(query: string): Promise<TapestryProfile[]> {
     try {
       console.log(`🎭 Searching profiles: "${query}"`);
+      console.log('   Note: Using Supabase storage layer for username search');
 
-      // Use Supabase for search (fallback if Tapestry search not available)
-      // The TapestryUserSearchModal handles both Tapestry API and Supabase
-      const response = await this.makeRequest(`/profiles/search?q=${encodeURIComponent(query)}&namespace=${this.namespace}`);
-
-      const profiles: TapestryProfile[] = (response.profiles || []).map((p: any) => ({
-        id: p.id,
-        username: p.username,
-        walletAddress: p.walletAddress,
-        blockchain: p.blockchain,
-        bio: p.bio,
-        profileImage: p.profileImage,
-        namespace: p.namespace || this.namespace,
-        customProperties: p.customProperties,
-        createdAt: p.createdAt,
-        updatedAt: p.updatedAt,
-        socialCounts: p.socialCounts,
-      }));
-
-      console.log(`✅ Found ${profiles.length} profiles`);
-      return profiles;
+      // Tapestry's /v1/profiles/search endpoint expects wallet addresses
+      // For username search, use the Supabase storage layer (handled in TapestryUserSearchModal)
+      // This method returns empty to avoid errors
+      return [];
     } catch (error) {
       console.error('❌ Failed to search profiles:', error);
       return [];
