@@ -1,6 +1,7 @@
 /**
  * Audius API Service
  * Fetches real music tracks from the Audius decentralized music platform
+ * Documentation: https://docs.audius.org/developers/api
  */
 
 interface AudiusTrack {
@@ -44,7 +45,7 @@ const GENRE_MAPPING: Record<string, string[]> = {
 
 class AudiusService {
   /**
-   * Get trending tracks from Audius
+   * Get trending tracks from Audius with stream URLs
    */
   async getTrendingTracks(limit = 20, offset = 0): Promise<AudiusTrack[]> {
     try {
@@ -58,8 +59,12 @@ class AudiusService {
       }
 
       const data: ApiResponse<AudiusTrack[]> = await response.json();
-      console.log(`✅ Audius: Retrieved ${data.data.length} trending tracks`);
-      return data.data || [];
+
+      // Enhance tracks with proper stream URLs
+      const enhancedTracks = data.data.map(track => this.enrichTrackWithStreamUrl(track));
+
+      console.log(`✅ Audius: Retrieved ${enhancedTracks.length} trending tracks`);
+      return enhancedTracks || [];
     } catch (error) {
       console.error('❌ Audius: Error fetching trending tracks:', error);
       return [];
@@ -67,7 +72,7 @@ class AudiusService {
   }
 
   /**
-   * Search tracks by genre
+   * Search tracks by genre with stream URLs
    */
   async searchTracksByGenre(genre: string, limit = 20): Promise<AudiusTrack[]> {
     try {
@@ -87,7 +92,8 @@ class AudiusService {
         }
 
         const data: ApiResponse<AudiusTrack[]> = await response.json();
-        allTracks.push(...(data.data || []));
+        const enhancedTracks = (data.data || []).map(track => this.enrichTrackWithStreamUrl(track));
+        allTracks.push(...enhancedTracks);
 
         if (allTracks.length >= limit) {
           break;
@@ -103,7 +109,7 @@ class AudiusService {
   }
 
   /**
-   * Get underground trending tracks (emerging artists)
+   * Get underground trending tracks with stream URLs
    */
   async getUndergroundTrendingTracks(limit = 20, offset = 0): Promise<AudiusTrack[]> {
     try {
@@ -117,8 +123,10 @@ class AudiusService {
       }
 
       const data: ApiResponse<AudiusTrack[]> = await response.json();
-      console.log(`✅ Audius: Retrieved ${data.data.length} underground trending tracks`);
-      return data.data || [];
+      const enhancedTracks = data.data.map(track => this.enrichTrackWithStreamUrl(track));
+
+      console.log(`✅ Audius: Retrieved ${enhancedTracks.length} underground trending tracks`);
+      return enhancedTracks || [];
     } catch (error) {
       console.error('❌ Audius: Error fetching underground trending tracks:', error);
       return [];
@@ -126,7 +134,7 @@ class AudiusService {
   }
 
   /**
-   * Get a specific track by ID
+   * Get a specific track by ID with stream URL
    */
   async getTrackById(trackId: string): Promise<AudiusTrack | null> {
     try {
@@ -140,8 +148,10 @@ class AudiusService {
       }
 
       const data: ApiResponse<AudiusTrack> = await response.json();
-      console.log(`✅ Audius: Retrieved track "${data.data.title}"`);
-      return data.data || null;
+      const enrichedTrack = this.enrichTrackWithStreamUrl(data.data);
+
+      console.log(`✅ Audius: Retrieved track "${enrichedTrack.title}"`);
+      return enrichedTrack || null;
     } catch (error) {
       console.error(`❌ Audius: Error fetching track ${trackId}:`, error);
       return null;
@@ -149,37 +159,30 @@ class AudiusService {
   }
 
   /**
+   * Enrich track with proper stream URL
+   * Audius API stream endpoint that works on mobile
+   */
+  private enrichTrackWithStreamUrl(track: AudiusTrack): AudiusTrack {
+    // Construct a stream URL that works on mobile devices
+    // The /stream endpoint on Audius API provides direct audio access
+    const streamUrl = `${AUDIUS_API_BASE}/tracks/${track.id}/stream?app_name=${APP_NAME}`;
+
+    return {
+      ...track,
+      stream_url: track.stream_url || streamUrl,
+      preview_url: track.preview_url || streamUrl,
+    };
+  }
+
+  /**
    * Get stream URL for a track
    */
   getStreamUrl(trackId: string): string {
-    // Audius provides stream URLs via this endpoint pattern
     return `${AUDIUS_API_BASE}/tracks/${trackId}/stream?app_name=${APP_NAME}`;
   }
 
   /**
-   * Get the best available audio URL from a track
-   * Priority: preview_url (direct MP3) > stream_url > constructed endpoint
-   */
-  private getBestAudioUrl(audiusTrack: AudiusTrack): string {
-    // Priority 1: preview_url - direct MP3 from Audius, usually 30 seconds
-    if (audiusTrack.preview_url) {
-      console.log(`🎵 Using preview URL for "${audiusTrack.title}"`);
-      return audiusTrack.preview_url;
-    }
-
-    // Priority 2: stream_url - full track stream if available from API
-    if (audiusTrack.stream_url) {
-      console.log(`🎵 Using stream URL for "${audiusTrack.title}"`);
-      return audiusTrack.stream_url;
-    }
-
-    // Priority 3: Construct stream endpoint (fallback)
-    console.log(`⚠️ Constructing stream endpoint for "${audiusTrack.title}"`);
-    return this.getStreamUrl(audiusTrack.id);
-  }
-
-  /**
-   * Convert Audius track to app format
+   * Convert Audius track to app format with working stream URL
    */
   convertToAppTrack(audiusTrack: AudiusTrack) {
     const durationSeconds = Math.floor(audiusTrack.duration / 1000);
@@ -187,8 +190,8 @@ class AudiusService {
     const seconds = durationSeconds % 60;
     const durationFormatted = `${minutes}:${seconds.toString().padStart(2, '0')}`;
 
-    // Get the best available audio URL
-    const audioUrl = this.getBestAudioUrl(audiusTrack);
+    // Use stream_url or preview_url, both should be available now
+    const audioUrl = audiusTrack.stream_url || audiusTrack.preview_url || this.getStreamUrl(audiusTrack.id);
 
     return {
       id: audiusTrack.id,
@@ -206,7 +209,7 @@ class AudiusService {
       favoriteCount: audiusTrack.favorite_count,
       description: audiusTrack.description,
       audiusId: audiusTrack.id,
-      audioUrl: audioUrl, // Now uses best available URL
+      audioUrl: audioUrl,
       preview: audioUrl,
     };
   }
