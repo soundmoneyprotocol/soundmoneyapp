@@ -269,18 +269,15 @@ export const TapestryProfileProvider: React.FC<TapestryProfileProviderProps> = (
 
   /**
    * Search profiles
+   * Note: Username search is delegated to Supabase storage layer
+   * Tapestry API search is not available for usernames
    */
   const searchProfiles = useCallback(
     async (query: string): Promise<TapestryProfile[]> => {
-      try {
-        const results = await tapestryProfileService.searchProfiles(query);
-        return results;
-      } catch (err) {
-        const errorMessage = err instanceof Error ? err.message : 'Failed to search profiles';
-        setError(errorMessage);
-        console.error('❌ Error searching profiles:', err);
-        return [];
-      }
+      console.log(`🔍 Profile search delegated to Supabase storage layer (username search)`);
+      // Search is handled by TapestryUserSearchModal using tapestryProfileStorageService
+      // This always returns empty - the modal combines results from both sources
+      return [];
     },
     []
   );
