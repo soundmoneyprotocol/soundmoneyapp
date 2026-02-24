@@ -10,7 +10,6 @@ import {
   Alert,
   ActivityIndicator,
   Animated,
-  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -128,7 +127,7 @@ export const BezyScreen: React.FC<BezyScreenProps> = ({ navigation, route }) => 
     if (isGuidedMode) {
       console.log('✅ Guided mode complete - navigating back to StreamingPayments');
       setShowLaunchModal(false);
-      
+
       // Navigate back to StreamingPayments with the appropriate address
       const addressType = route?.params?.addressType;
       if (generatedPool) {
@@ -401,14 +400,11 @@ Transaction ID: ${purchaseData.transactionId}`,
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header with Bezy Logo */}
+        {/* Header */}
         <View style={styles.header}>
           <View style={styles.logoSection}>
             <View style={styles.logoContainer}>
-              <Image
-                source={require('../../assets/bezy-logo.jpg')}
-                style={styles.bezyLogoImage}
-              />
+              <Text style={styles.bezyLogoBText}>B</Text>
             </View>
             <View style={styles.headerText}>
               <Text style={styles.headerTitle}>A Streaming Token</Text>
@@ -505,7 +501,7 @@ Transaction ID: ${purchaseData.transactionId}`,
             </View>
           </TouchableOpacity>
 
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.featureCard}
             onPress={() => navigation?.navigate('Account', { screen: 'Playlists' })}
           >
@@ -1101,14 +1097,14 @@ const styles = StyleSheet.create({
     height: 60,
     borderRadius: 30,
     backgroundColor: colors.brand.orange,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
     marginRight: spacing.lg,
   },
-  bezyLogoImage: {
-    width: 45,
-    height: 45,
-    resizeMode: 'contain',
+  bezyLogoBText: {
+    fontSize: 32,
+    fontWeight: "700",
+    color: colors.background.primary,
   },
   headerText: {
     flex: 1,

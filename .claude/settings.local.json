@@ -75,7 +75,10 @@
       "Bash(gh repo:*)",
       "Bash(cd:*)",
       "Bash(git fetch:*)",
-      "Bash(wc:*)"
+      "Bash(wc:*)",
+      "WebFetch(domain:www.arweave.org)",
+      "WebFetch(domain:developers.soundcloud.com)",
+      "Bash(git checkout:*)"
     ],
     "deny": [],
     "ask": []
