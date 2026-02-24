@@ -67,6 +67,20 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
     }
   }, [route?.params?.trackId]);
 
+  // Cleanup on unmount - close any open modals
+  useEffect(() => {
+    const unsubscribe = navigation?.addListener?.('beforeRemove', () => {
+      console.log('📱 Navigating away from DownloadsScreen - closing modals');
+      setShowDownloadModal(false);
+      setDownloadingTrackId(null);
+      setDownloadProgress(0);
+    });
+
+    return () => {
+      unsubscribe?.();
+    };
+  }, [navigation]);
+
   const handlePlayTrack = async (track: DownloadedTrack) => {
     console.log('▶️ Playing track:', track.title);
 
