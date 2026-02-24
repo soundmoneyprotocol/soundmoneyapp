@@ -78,7 +78,10 @@
       "Bash(wc:*)",
       "WebFetch(domain:www.arweave.org)",
       "WebFetch(domain:developers.soundcloud.com)",
-      "Bash(git checkout:*)"
+      "Bash(git checkout:*)",
+      "WebFetch(domain:docs.torque.so)",
+      "Bash(kill 61411:*)",
+      "WebFetch(domain:docs.usetapestry.dev)"
     ],
     "deny": [],
     "ask": []
