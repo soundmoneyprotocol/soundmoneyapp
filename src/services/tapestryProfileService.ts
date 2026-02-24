@@ -47,12 +47,13 @@ export interface CreateProfileRequest {
 class TapestryProfileService {
   private apiBaseUrl: string = process.env.EXPO_PUBLIC_TAPESTRY_API_BASE_URL || 'https://api.usetapestry.dev/v1';
   private apiKey: string = process.env.EXPO_PUBLIC_TAPESTRY_API_KEY || '';
+  private namespace: string = process.env.EXPO_PUBLIC_TAPESTRY_NAMESPACE || '';
   private isInitialized: boolean = false;
 
   /**
    * Initialize Tapestry service
    */
-  async initialize(apiKey?: string): Promise<void> {
+  async initialize(apiKey?: string, namespace?: string): Promise<void> {
     try {
       console.log('🎭 Initializing Tapestry Profile Service...');
 
@@ -60,12 +61,21 @@ class TapestryProfileService {
         this.apiKey = apiKey;
       }
 
+      if (namespace) {
+        this.namespace = namespace;
+      }
+
       if (!this.apiKey) {
         console.warn('⚠️ Tapestry API key not configured. Using mock mode.');
       }
 
+      if (!this.namespace) {
+        console.warn('⚠️ Tapestry namespace not configured.');
+      }
+
       this.isInitialized = true;
       console.log('✅ Tapestry Profile Service initialized');
+      console.log(`   Namespace: ${this.namespace}`);
     } catch (error) {
       console.error('❌ Failed to initialize Tapestry:', error);
       throw error;
@@ -118,6 +128,7 @@ class TapestryProfileService {
       console.log('🎭 Creating/finding Tapestry profile...');
       console.log(`   Username: ${profileData.username}`);
       console.log(`   Wallet: ${profileData.walletAddress}`);
+      console.log(`   Namespace: ${this.namespace}`);
 
       // Validate wallet address
       try {
@@ -133,6 +144,7 @@ class TapestryProfileService {
         blockchain: profileData.blockchain || 'solana',
         bio: profileData.bio,
         profileImage: profileData.profileImage,
+        namespace: this.namespace,
         customProperties: {
           ...profileData.customProperties,
           appName: 'SoundMoneyApp',
@@ -156,6 +168,7 @@ class TapestryProfileService {
         blockchain: response.blockchain || 'solana',
         bio: response.bio || profileData.bio,
         profileImage: response.profileImage || profileData.profileImage,
+        namespace: this.namespace,
         customProperties: response.customProperties || payload.customProperties,
         createdAt: response.createdAt || Date.now(),
         updatedAt: response.updatedAt || Date.now(),
@@ -191,6 +204,7 @@ class TapestryProfileService {
         blockchain: response.blockchain,
         bio: response.bio,
         profileImage: response.profileImage,
+        namespace: response.namespace || this.namespace,
         customProperties: response.customProperties,
         createdAt: response.createdAt,
         updatedAt: response.updatedAt,
@@ -212,7 +226,9 @@ class TapestryProfileService {
     try {
       console.log(`🎭 Updating profile: ${profileId}`);
 
-      const payload: any = {};
+      const payload: any = {
+        namespace: this.namespace,
+      };
       if (updates.bio !== undefined) payload.bio = updates.bio;
       if (updates.profileImage !== undefined) payload.profileImage = updates.profileImage;
       if (updates.customProperties) payload.customProperties = updates.customProperties;
@@ -229,6 +245,7 @@ class TapestryProfileService {
         blockchain: response.blockchain,
         bio: response.bio,
         profileImage: response.profileImage,
+        namespace: response.namespace || this.namespace,
         customProperties: response.customProperties,
         createdAt: response.createdAt,
         updatedAt: response.updatedAt,
@@ -250,7 +267,7 @@ class TapestryProfileService {
     try {
       console.log(`🎭 Fetching followers for: ${profileId}`);
 
-      const response = await this.makeRequest(`/profile/followers/${startId}`);
+      const response = await this.makeRequest(`/profile/followers/${startId}&namespace=${this.namespace}`);
 
       const followers: TapestryProfile[] = (response.followers || []).map((f: any) => ({
         id: f.id,
@@ -259,6 +276,7 @@ class TapestryProfileService {
         blockchain: f.blockchain,
         bio: f.bio,
         profileImage: f.profileImage,
+        namespace: f.namespace || this.namespace,
         customProperties: f.customProperties,
         createdAt: f.createdAt,
         updatedAt: f.updatedAt,
@@ -280,7 +298,7 @@ class TapestryProfileService {
     try {
       console.log(`🎭 Fetching following for: ${profileId}`);
 
-      const response = await this.makeRequest(`/profile/following/${startId}`);
+      const response = await this.makeRequest(`/profile/following/${startId}&namespace=${this.namespace}`);
 
       const following: TapestryProfile[] = (response.following || []).map((f: any) => ({
         id: f.id,
@@ -289,6 +307,7 @@ class TapestryProfileService {
         blockchain: f.blockchain,
         bio: f.bio,
         profileImage: f.profileImage,
+        namespace: f.namespace || this.namespace,
         customProperties: f.customProperties,
         createdAt: f.createdAt,
         updatedAt: f.updatedAt,
@@ -337,6 +356,7 @@ class TapestryProfileService {
         method: 'POST',
         body: JSON.stringify({
           targetProfileId,
+          namespace: this.namespace,
         }),
       });
 
@@ -359,6 +379,7 @@ class TapestryProfileService {
         method: 'POST',
         body: JSON.stringify({
           targetProfileId,
+          namespace: this.namespace,
         }),
       });
 
@@ -402,7 +423,7 @@ class TapestryProfileService {
 
       // Use Supabase for search (fallback if Tapestry search not available)
       // The TapestryUserSearchModal handles both Tapestry API and Supabase
-      const response = await this.makeRequest(`/profiles/search?q=${encodeURIComponent(query)}`);
+      const response = await this.makeRequest(`/profiles/search?q=${encodeURIComponent(query)}&namespace=${this.namespace}`);
 
       const profiles: TapestryProfile[] = (response.profiles || []).map((p: any) => ({
         id: p.id,
@@ -411,6 +432,7 @@ class TapestryProfileService {
         blockchain: p.blockchain,
         bio: p.bio,
         profileImage: p.profileImage,
+        namespace: p.namespace || this.namespace,
         customProperties: p.customProperties,
         createdAt: p.createdAt,
         updatedAt: p.updatedAt,
