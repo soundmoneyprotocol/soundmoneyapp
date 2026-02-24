@@ -23,6 +23,7 @@ import { WalletConnectionModal } from '../components/WalletConnectionModal';
 import { SoundMoneyProfileCreationModal } from '../components/SoundMoneyProfileCreationModal';
 import { ReferralModal } from '../components/ReferralModal';
 import { TapestryProfileDisplay } from '../components/TapestryProfileDisplay';
+import { TapestryUserSearchModal } from '../components/TapestryUserSearchModal';
 
 interface DarkProfileScreenProps {
   navigation: any;
@@ -50,6 +51,7 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
   const [profileCreationModalVisible, setProfileCreationModalVisible] = useState(false);
   const [referralModalVisible, setReferralModalVisible] = useState(false);
   const [tapestryProfileVisible, setTapestryProfileVisible] = useState(false);
+  const [userSearchVisible, setUserSearchVisible] = useState(false);
 
   const handleBack = () => {
     navigation.goBack();
@@ -108,6 +110,12 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
       title: 'Tapestry Profile',
       icon: 'people-circle-outline',
       action: () => setTapestryProfileVisible(true),
+    },
+    {
+      id: 'search',
+      title: 'Search Users',
+      icon: 'search-outline',
+      action: () => setUserSearchVisible(true),
     },
     {
       id: 'referrals',
@@ -296,6 +304,12 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
       <TapestryProfileDisplay
         visible={tapestryProfileVisible}
         onClose={() => setTapestryProfileVisible(false)}
+      />
+
+      {/* Tapestry User Search Modal */}
+      <TapestryUserSearchModal
+        visible={userSearchVisible}
+        onClose={() => setUserSearchVisible(false)}
       />
 
       {/* SoundMoney Profile Creation Modal */}

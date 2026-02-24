@@ -2,6 +2,8 @@ import React, { useRef, useEffect } from 'react';
 import { NavigationContainer, NavigationContainerRef } from '@react-navigation/native';
 import { ActivityIndicator, View, StyleSheet } from 'react-native';
 import { AuthProvider, useAuth } from '../context/AuthContext';
+import { TorqueProvider } from '../contexts/TorqueContext';
+import { TapestryProfileProvider } from '../contexts/TapestryProfileContext';
 import { AppNavigator } from './AppNavigator';
 import { OnboardingNavigator } from './OnboardingNavigator';
 import { colors } from '../theme/colors';
@@ -90,16 +92,27 @@ export const RootNavigator: React.FC = () => {
     }
   }, []);
 
+  // Torque configuration
+  const torqueConfig = {
+    projectId: process.env.EXPO_PUBLIC_TORQUE_PROJECT_ID || 'soundmoney-default',
+    apiKey: process.env.EXPO_PUBLIC_TORQUE_API_KEY || 'default-api-key',
+    environment: 'mainnet' as const,
+  };
+
   return (
     <AuthProvider>
-      <NavigationContainer
-        ref={navigationRef}
-        onReady={() => {
-          console.log('✅ Navigation ready');
-        }}
-      >
-        <AppContent />
-      </NavigationContainer>
+      <TorqueProvider config={torqueConfig}>
+        <TapestryProfileProvider>
+          <NavigationContainer
+            ref={navigationRef}
+            onReady={() => {
+              console.log('✅ Navigation ready');
+            }}
+          >
+            <AppContent />
+          </NavigationContainer>
+        </TapestryProfileProvider>
+      </TorqueProvider>
     </AuthProvider>
   );
 };
