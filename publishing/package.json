@@ -1,0 +1,27 @@
+{
+  "name": "soundmoney-dapp-store-publishing",
+  "version": "1.0.0",
+  "description": "Solana Mobile dApp Store Publishing CLI for SoundMoneyApp",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=18.0.0 <22.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "scripts": {
+    "init": "dapp-store init",
+    "help": "dapp-store --help",
+    "publish": "dapp-store publish",
+    "publish:preview": "dapp-store publish --preview",
+    "status": "dapp-store status",
+    "list": "dapp-store list",
+    "validate": "dapp-store validate",
+    "set-priority": "dapp-store set-priority"
+  },
+  "devDependencies": {
+    "@solana-mobile/dapp-store": "^0.2.0"
+  },
+  "optionalDependencies": {
+    "ffmpeg-static": "^5.2.0"
+  }
+}

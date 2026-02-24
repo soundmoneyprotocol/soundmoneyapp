@@ -1,0 +1,47 @@
+SoundMoney - Music Streaming with Creator Monetization
+
+Experience the future of music streaming where creators earn directly from listeners.
+
+FEATURES
+
+🎵 Multi-Platform Music Discovery
+Browse and stream music from Audius and Spotify. Discover new artists with curated recommendations and trending charts.
+
+💰 Direct Creator Payments
+Support your favorite artists instantly:
+• Tip artists for any amount
+• Purchase tracks permanently
+• Stake BZY tokens in artist pools for ongoing revenue sharing
+
+🎧 Personal Music Library
+• Download tracks to your device's Music Library
+• Offline listening with automatic syncing
+• Track listening history and personal stats
+
+📊 Real-Time Earnings Dashboard
+Track how much you've earned from streaming:
+• See real-time earning metrics ($0.01 per second)
+• View top earning tracks and artists
+• Monitor listener rewards from your stakes
+
+🎨 Creator Tools
+Upload and monetize your music:
+• Distribute tracks instantly
+• Set up your artist profile
+• Track streaming performance
+• Access creator analytics
+
+💎 Blockchain-Powered
+Built on Solana for instant payments:
+• Stream-to-earn with BZY tokens
+• Secure wallet integration
+• Fast, low-cost transactions
+• Transparent payment ledgers
+
+ABOUT
+
+SoundMoney transforms music streaming into a direct economic relationship between creators and listeners. Powered by Solana's blockchain technology, every stream generates immediate payments - no intermediaries, no delays.
+
+Whether you're a music lover wanting to support creators fairly, or an artist ready to earn from your craft, SoundMoney puts you in control.
+
+Join the decentralized music revolution.
