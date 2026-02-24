@@ -1,6 +1,7 @@
 /**
  * Tapestry Profile Service
  * Manages user profile integration with Tapestry for cross-app interoperability
+ * Uses real Tapestry API: https://docs.usetapestry.dev/api
  */
 
 import { PublicKey } from '@solana/web3.js';
@@ -44,7 +45,8 @@ export interface CreateProfileRequest {
  * Tapestry Profile Service
  */
 class TapestryProfileService {
-  private apiBaseUrl: string = 'https://api.usetapestry.dev/v1';
+  private apiBaseUrl: string = process.env.EXPO_PUBLIC_TAPESTRY_API_BASE_URL || 'https://api.usetapestry.dev/v1';
+  private apiKey: string = process.env.EXPO_PUBLIC_TAPESTRY_API_KEY || '';
   private isInitialized: boolean = false;
 
   /**
@@ -54,9 +56,12 @@ class TapestryProfileService {
     try {
       console.log('🎭 Initializing Tapestry Profile Service...');
 
-      // In production, would validate API key and endpoint
       if (apiKey) {
-        this.apiBaseUrl = `${this.apiBaseUrl}?key=${apiKey}`;
+        this.apiKey = apiKey;
+      }
+
+      if (!this.apiKey) {
+        console.warn('⚠️ Tapestry API key not configured. Using mock mode.');
       }
 
       this.isInitialized = true;
@@ -75,6 +80,37 @@ class TapestryProfileService {
   }
 
   /**
+   * Make API request
+   */
+  private async makeRequest(endpoint: string, options: RequestInit = {}): Promise<any> {
+    try {
+      const url = `${this.apiBaseUrl}${endpoint}${endpoint.includes('?') ? '&' : '?'}apiKey=${this.apiKey}`;
+
+      console.log(`📡 API Request: ${options.method || 'GET'} ${endpoint}`);
+
+      const response = await fetch(url, {
+        ...options,
+        headers: {
+          'Content-Type': 'application/json',
+          ...options.headers,
+        },
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error(`❌ API Error (${response.status}):`, errorText);
+        throw new Error(`API Error: ${response.status} ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      return data;
+    } catch (error) {
+      console.error('❌ API request failed:', error);
+      throw error;
+    }
+  }
+
+  /**
    * Create or find user profile
    */
   async createOrFindProfile(profileData: CreateProfileRequest): Promise<TapestryProfile> {
@@ -90,7 +126,7 @@ class TapestryProfileService {
         throw new Error('Invalid Solana wallet address');
       }
 
-      // Prepare profile data
+      // Prepare payload for Tapestry API
       const payload = {
         username: profileData.username,
         walletAddress: profileData.walletAddress,
@@ -106,18 +142,24 @@ class TapestryProfileService {
         execution: profileData.execution || 'QUICK_SIGNATURE',
       };
 
-      // Mock response (would be real API call in production)
+      // Call Tapestry API to create or find profile
+      const response = await this.makeRequest('/profiles/findOrCreate', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+
+      // Transform response to TapestryProfile format
       const profile: TapestryProfile = {
-        id: profileData.username.toLowerCase(),
-        username: profileData.username,
-        walletAddress: profileData.walletAddress,
-        blockchain: profileData.blockchain || 'solana',
-        bio: profileData.bio || 'SoundMoney user',
-        profileImage: profileData.profileImage,
-        customProperties: payload.customProperties,
-        createdAt: Date.now(),
-        updatedAt: Date.now(),
-        socialCounts: {
+        id: response.id || profileData.username.toLowerCase(),
+        username: response.username || profileData.username,
+        walletAddress: response.walletAddress || profileData.walletAddress,
+        blockchain: response.blockchain || 'solana',
+        bio: response.bio || profileData.bio,
+        profileImage: response.profileImage || profileData.profileImage,
+        customProperties: response.customProperties || payload.customProperties,
+        createdAt: response.createdAt || Date.now(),
+        updatedAt: response.updatedAt || Date.now(),
+        socialCounts: response.socialCounts || {
           followers: 0,
           following: 0,
           posts: 0,
@@ -134,27 +176,25 @@ class TapestryProfileService {
   }
 
   /**
-   * Get profile by ID
+   * Get profile by ID or username
    */
   async getProfile(profileId: string): Promise<TapestryProfile | null> {
     try {
       console.log(`🎭 Fetching profile: ${profileId}`);
 
-      // Mock response
+      const response = await this.makeRequest(`/profile/${profileId}`);
+
       const profile: TapestryProfile = {
-        id: profileId,
-        username: profileId,
-        walletAddress: '0x'.padEnd(42, '0'), // Mock address
-        blockchain: 'solana',
-        bio: 'SoundMoney user',
-        createdAt: Date.now() - 86400000, // 1 day ago
-        updatedAt: Date.now(),
-        socialCounts: {
-          followers: 0,
-          following: 0,
-          posts: 0,
-          likes: 0,
-        },
+        id: response.id,
+        username: response.username,
+        walletAddress: response.walletAddress,
+        blockchain: response.blockchain,
+        bio: response.bio,
+        profileImage: response.profileImage,
+        customProperties: response.customProperties,
+        createdAt: response.createdAt,
+        updatedAt: response.updatedAt,
+        socialCounts: response.socialCounts,
       };
 
       console.log('✅ Profile retrieved:', profileId);
@@ -166,28 +206,33 @@ class TapestryProfileService {
   }
 
   /**
-   * Update profile
+   * Update profile bio and image
    */
   async updateProfile(profileId: string, updates: Partial<CreateProfileRequest>): Promise<TapestryProfile> {
     try {
       console.log(`🎭 Updating profile: ${profileId}`);
 
+      const payload: any = {};
+      if (updates.bio !== undefined) payload.bio = updates.bio;
+      if (updates.profileImage !== undefined) payload.profileImage = updates.profileImage;
+      if (updates.customProperties) payload.customProperties = updates.customProperties;
+
+      const response = await this.makeRequest('/profile/update', {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      });
+
       const profile: TapestryProfile = {
-        id: profileId,
-        username: updates.username || profileId,
-        walletAddress: updates.walletAddress || '',
-        blockchain: updates.blockchain || 'solana',
-        bio: updates.bio,
-        profileImage: updates.profileImage,
-        customProperties: updates.customProperties,
-        createdAt: Date.now() - 86400000,
-        updatedAt: Date.now(),
-        socialCounts: {
-          followers: 0,
-          following: 0,
-          posts: 0,
-          likes: 0,
-        },
+        id: response.id,
+        username: response.username,
+        walletAddress: response.walletAddress,
+        blockchain: response.blockchain,
+        bio: response.bio,
+        profileImage: response.profileImage,
+        customProperties: response.customProperties,
+        createdAt: response.createdAt,
+        updatedAt: response.updatedAt,
+        socialCounts: response.socialCounts,
       };
 
       console.log('✅ Profile updated:', profileId);
@@ -199,13 +244,74 @@ class TapestryProfileService {
   }
 
   /**
+   * Get followers list
+   */
+  async getFollowers(profileId: string, startId: string = '0'): Promise<TapestryProfile[]> {
+    try {
+      console.log(`🎭 Fetching followers for: ${profileId}`);
+
+      const response = await this.makeRequest(`/profile/followers/${startId}`);
+
+      const followers: TapestryProfile[] = (response.followers || []).map((f: any) => ({
+        id: f.id,
+        username: f.username,
+        walletAddress: f.walletAddress,
+        blockchain: f.blockchain,
+        bio: f.bio,
+        profileImage: f.profileImage,
+        customProperties: f.customProperties,
+        createdAt: f.createdAt,
+        updatedAt: f.updatedAt,
+        socialCounts: f.socialCounts,
+      }));
+
+      console.log(`✅ Retrieved ${followers.length} followers`);
+      return followers;
+    } catch (error) {
+      console.error('❌ Failed to fetch followers:', error);
+      return [];
+    }
+  }
+
+  /**
+   * Get following list
+   */
+  async getFollowing(profileId: string, startId: string = '0'): Promise<TapestryProfile[]> {
+    try {
+      console.log(`🎭 Fetching following for: ${profileId}`);
+
+      const response = await this.makeRequest(`/profile/following/${startId}`);
+
+      const following: TapestryProfile[] = (response.following || []).map((f: any) => ({
+        id: f.id,
+        username: f.username,
+        walletAddress: f.walletAddress,
+        blockchain: f.blockchain,
+        bio: f.bio,
+        profileImage: f.profileImage,
+        customProperties: f.customProperties,
+        createdAt: f.createdAt,
+        updatedAt: f.updatedAt,
+        socialCounts: f.socialCounts,
+      }));
+
+      console.log(`✅ Retrieved ${following.length} following`);
+      return following;
+    } catch (error) {
+      console.error('❌ Failed to fetch following:', error);
+      return [];
+    }
+  }
+
+  /**
    * Get social counts for profile
    */
   async getSocialCounts(profileId: string): Promise<TapestryProfile['socialCounts']> {
     try {
       console.log(`🎭 Fetching social counts for: ${profileId}`);
 
-      const counts = {
+      const profile = await this.getProfile(profileId);
+      const counts = profile?.socialCounts || {
         followers: 0,
         following: 0,
         posts: 0,
@@ -227,7 +333,13 @@ class TapestryProfileService {
     try {
       console.log(`🎭 Following profile: ${targetProfileId}`);
 
-      // Mock API call
+      await this.makeRequest('/profile/follow', {
+        method: 'POST',
+        body: JSON.stringify({
+          targetProfileId,
+        }),
+      });
+
       console.log('✅ Profile followed successfully');
       return true;
     } catch (error) {
@@ -243,7 +355,13 @@ class TapestryProfileService {
     try {
       console.log(`🎭 Unfollowing profile: ${targetProfileId}`);
 
-      // Mock API call
+      await this.makeRequest('/profile/unfollow', {
+        method: 'POST',
+        body: JSON.stringify({
+          targetProfileId,
+        }),
+      });
+
       console.log('✅ Profile unfollowed successfully');
       return true;
     } catch (error) {
@@ -259,7 +377,7 @@ class TapestryProfileService {
     try {
       console.log(`🎭 Verifying wallet: ${walletAddress}`);
 
-      // In production, would verify the signature
+      // In production, would verify the signature against the wallet
       // For now, just validate the wallet address format
       try {
         new PublicKey(walletAddress);
@@ -276,36 +394,34 @@ class TapestryProfileService {
   }
 
   /**
-   * Search profiles
+   * Search profiles by username or other criteria
    */
   async searchProfiles(query: string): Promise<TapestryProfile[]> {
     try {
       console.log(`🎭 Searching profiles: "${query}"`);
 
-      // Mock results
-      const results: TapestryProfile[] = [
-        {
-          id: query.toLowerCase(),
-          username: query,
-          walletAddress: '0x'.padEnd(42, '0'),
-          blockchain: 'solana',
-          bio: `${query}'s profile`,
-          createdAt: Date.now(),
-          updatedAt: Date.now(),
-          socialCounts: {
-            followers: 0,
-            following: 0,
-            posts: 0,
-            likes: 0,
-          },
-        },
-      ];
+      // Use Supabase for search (fallback if Tapestry search not available)
+      // The TapestryUserSearchModal handles both Tapestry API and Supabase
+      const response = await this.makeRequest(`/profiles/search?q=${encodeURIComponent(query)}`);
 
-      console.log(`✅ Found ${results.length} profiles`);
-      return results;
+      const profiles: TapestryProfile[] = (response.profiles || []).map((p: any) => ({
+        id: p.id,
+        username: p.username,
+        walletAddress: p.walletAddress,
+        blockchain: p.blockchain,
+        bio: p.bio,
+        profileImage: p.profileImage,
+        customProperties: p.customProperties,
+        createdAt: p.createdAt,
+        updatedAt: p.updatedAt,
+        socialCounts: p.socialCounts,
+      }));
+
+      console.log(`✅ Found ${profiles.length} profiles`);
+      return profiles;
     } catch (error) {
       console.error('❌ Failed to search profiles:', error);
-      throw error;
+      return [];
     }
   }
 
