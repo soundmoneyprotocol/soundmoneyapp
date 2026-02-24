@@ -4,7 +4,7 @@
  * Shows referral statistics and available offers
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -58,12 +58,12 @@ export const ReferralModal: React.FC<ReferralModalProps> = ({ visible, onClose }
         generateLink(user.id);
       }
     }
-  }, [visible, user?.id, referralLink, loadStats, generateLink]);
+  }, [visible, user?.id]); // Only depend on modal visibility and user ID
 
   /**
    * Handle copy to clipboard
    */
-  const handleCopyLink = async () => {
+  const handleCopyLink = useCallback(async () => {
     if (!referralLink) return;
 
     try {
@@ -79,12 +79,12 @@ export const ReferralModal: React.FC<ReferralModalProps> = ({ visible, onClose }
     } catch (err) {
       Alert.alert('Error', 'Failed to copy link');
     }
-  };
+  }, [referralLink]);
 
   /**
    * Handle share
    */
-  const handleShare = async () => {
+  const handleShare = useCallback(async () => {
     if (!referralLink) return;
 
     try {
@@ -96,7 +96,7 @@ export const ReferralModal: React.FC<ReferralModalProps> = ({ visible, onClose }
     } catch (err) {
       console.error('Share failed:', err);
     }
-  };
+  }, [referralLink]);
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
