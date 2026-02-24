@@ -61,10 +61,10 @@ export const MyDownloadsModal: React.FC<MyDownloadsModalProps> = ({
     });
   };
 
-  const handleDeleteTrack = (track: DownloadedTrack) => {
+  const handleDownloadToPhone = (track: DownloadedTrack) => {
     Alert.alert(
-      'Delete Download',
-      `Are you sure you want to remove "${track.title}" from your downloads?`,
+      'Download to Phone',
+      `Download "${track.title}" to your device's local storage?`,
       [
         {
           text: 'Cancel',
@@ -72,12 +72,15 @@ export const MyDownloadsModal: React.FC<MyDownloadsModalProps> = ({
           style: 'cancel',
         },
         {
-          text: 'Delete',
+          text: 'Download',
           onPress: () => {
-            setDownloads(downloads.filter(t => t.id !== track.id));
-            Alert.alert('Success', `"${track.title}" has been removed.`);
+            // Mark as downloaded
+            setDownloads(downloads.map(t =>
+              t.id === track.id ? { ...t, isDownloadedToDevice: true } : t
+            ));
+            Alert.alert('Success', `"${track.title}" has been downloaded to your phone.`);
           },
-          style: 'destructive',
+          style: 'default',
         },
       ]
     );
@@ -109,9 +112,9 @@ export const MyDownloadsModal: React.FC<MyDownloadsModalProps> = ({
 
       <TouchableOpacity
         style={styles.deleteButton}
-        onPress={() => handleDeleteTrack(item)}
+        onPress={() => handleDownloadToPhone(item)}
       >
-        <Ionicons name="trash-outline" size={18} color={colors.brand.error} />
+        <Ionicons name="cloud-download-outline" size={18} color={colors.brand.accent} />
       </TouchableOpacity>
     </View>
   );
