@@ -76,6 +76,7 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
   const [audiusTracks, setAudiusTracks] = useState<Track[]>([]);
   const [loadingAudius, setLoadingAudius] = useState(false);
   const glowAnimation = useRef(new Animated.Value(0)).current;
+  const streamingIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const [paymentStream, setPaymentStream] = useState<PaymentStream>({
     isActive: false,
     flowRate: '0',
@@ -308,14 +309,23 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
   };
 
   const startStreamingCounter = () => {
+    // Clear any existing interval
+    if (streamingIntervalRef.current) {
+      clearInterval(streamingIntervalRef.current);
+    }
+
     console.log('💰 Initializing streaming counter (1 sec interval)...');
     let tickCount = 0;
-    const interval = setInterval(() => {
+    
+    streamingIntervalRef.current = setInterval(() => {
       tickCount++;
       setPaymentStream(prev => {
         if (!prev.isActive) {
+          if (streamingIntervalRef.current) {
+            clearInterval(streamingIntervalRef.current);
+            streamingIntervalRef.current = null;
+          }
           console.log(`⏹️ Counter stopped: isActive = false (after ${tickCount} ticks)`);
-          clearInterval(interval);
           return prev;
         }
 
@@ -323,14 +333,18 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
         const currentTotal = parseFloat(prev.totalStreamed);
         const newTotal = (currentTotal + flowRateNum).toFixed(6);
         
-        if (tickCount % 5 === 0 || tickCount <= 3) {
-          console.log(`⏱️ Tick ${tickCount}: ${prev.flowRate} BZY/sec → Total: ${newTotal}`);
+        if (tickCount === 1 || tickCount % 5 === 0) {
+          console.log(`⏱️ Tick ${tickCount}: +${prev.flowRate} → Total: ${newTotal}`);
         }
 
         return {
           ...prev,
           totalStreamed: newTotal,
         };
+      });
+    }, 1000);
+  };
+
       });
     }, 1000);
   };
