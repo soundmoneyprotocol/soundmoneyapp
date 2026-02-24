@@ -1,0 +1,779 @@
+{
+  "version": "1.0.0",
+  "name": "SoundMoney Protocol",
+  "description": "Multi-platform music streaming with tokenized rewards, referral system, and creator monetization",
+  "metadata": {
+    "programId": "SoundMoneyProtocol11111111111111111111111111111",
+    "authority": "SoundMoneyDAO1111111111111111111111111111111",
+    "network": "mainnet-beta",
+    "deployed": "2026-02-24"
+  },
+  "constants": [
+    {
+      "name": "STREAM_REWARD_RATE",
+      "type": "u64",
+      "value": "1000",
+      "description": "BZY reward per millisecond streamed (0.001 BZY/second)"
+    },
+    {
+      "name": "REFERRAL_REWARD_PERCENTAGE",
+      "type": "u8",
+      "value": "10",
+      "description": "Percentage of referred user's first week earnings earned by referrer"
+    },
+    {
+      "name": "REFERRAL_BONUS_PERCENTAGE",
+      "type": "u8",
+      "value": "10",
+      "description": "Bonus BZY percentage for referred users on first week streaming"
+    },
+    {
+      "name": "MIN_STREAM_DURATION",
+      "type": "u64",
+      "value": "30000",
+      "description": "Minimum stream duration in milliseconds to count (30 seconds)"
+    }
+  ],
+  "accounts": [
+    {
+      "name": "UserAccount",
+      "description": "Main user account storing profile and wallet information",
+      "fields": [
+        {
+          "name": "authority",
+          "type": "publicKey",
+          "description": "User's wallet address"
+        },
+        {
+          "name": "username",
+          "type": "string",
+          "description": "User's display name"
+        },
+        {
+          "name": "email",
+          "type": "string",
+          "description": "User's email address"
+        },
+        {
+          "name": "totalBzyEarned",
+          "type": "u64",
+          "description": "Total BZY tokens earned from streaming"
+        },
+        {
+          "name": "walletBalance",
+          "type": "u64",
+          "description": "Current BZY balance in user's wallet"
+        },
+        {
+          "name": "streamCount",
+          "type": "u32",
+          "description": "Total number of streams completed"
+        },
+        {
+          "name": "totalStreamMinutes",
+          "type": "u64",
+          "description": "Total minutes streamed across all sessions"
+        },
+        {
+          "name": "createdAt",
+          "type": "i64",
+          "description": "Unix timestamp of account creation"
+        },
+        {
+          "name": "lastStreamAt",
+          "type": "i64",
+          "description": "Unix timestamp of last streaming session"
+        },
+        {
+          "name": "referralCode",
+          "type": "string",
+          "description": "Unique referral code for this user"
+        },
+        {
+          "name": "bump",
+          "type": "u8",
+          "description": "PDA bump seed"
+        }
+      ]
+    },
+    {
+      "name": "StreamingSession",
+      "description": "Individual streaming session record for payment tracking",
+      "fields": [
+        {
+          "name": "user",
+          "type": "publicKey",
+          "description": "User who initiated the stream"
+        },
+        {
+          "name": "trackId",
+          "type": "string",
+          "description": "External track ID (Audius, Spotify, etc.)"
+        },
+        {
+          "name": "artistAddress",
+          "type": "publicKey",
+          "description": "Artist's wallet address"
+        },
+        {
+          "name": "platform",
+          "type": "string",
+          "enum": ["audius", "spotify", "local"],
+          "description": "Music platform source"
+        },
+        {
+          "name": "startTime",
+          "type": "i64",
+          "description": "Unix timestamp when stream started"
+        },
+        {
+          "name": "endTime",
+          "type": "i64",
+          "description": "Unix timestamp when stream ended"
+        },
+        {
+          "name": "durationMs",
+          "type": "u64",
+          "description": "Duration of stream in milliseconds"
+        },
+        {
+          "name": "bzyEarned",
+          "type": "u64",
+          "description": "BZY tokens earned from this stream"
+        },
+        {
+          "name": "artistEarned",
+          "type": "u64",
+          "description": "BZY tokens earned by artist from this stream"
+        },
+        {
+          "name": "referralBonus",
+          "type": "u64",
+          "description": "Referral bonus BZY if applicable"
+        },
+        {
+          "name": "sessionHash",
+          "type": "string",
+          "description": "Unique session identifier"
+        }
+      ]
+    },
+    {
+      "name": "ReferralRecord",
+      "description": "Tracks referral relationship and rewards",
+      "fields": [
+        {
+          "name": "referrer",
+          "type": "publicKey",
+          "description": "User who referred"
+        },
+        {
+          "name": "referral",
+          "type": "publicKey",
+          "description": "User who was referred"
+        },
+        {
+          "name": "referralCode",
+          "type": "string",
+          "description": "Referral code used"
+        },
+        {
+          "name": "referredAt",
+          "type": "i64",
+          "description": "Unix timestamp of referral"
+        },
+        {
+          "name": "firstStreamAt",
+          "type": "i64",
+          "description": "Unix timestamp of referred user's first stream"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "enum": ["pending", "completed", "expired"],
+          "description": "Referral status"
+        },
+        {
+          "name": "referrerRewardEarned",
+          "type": "u64",
+          "description": "BZY earned by referrer"
+        },
+        {
+          "name": "referralBonusEarned",
+          "type": "u64",
+          "description": "BZY bonus earned by referred user"
+        },
+        {
+          "name": "expiresAt",
+          "type": "i64",
+          "description": "Unix timestamp when referral expires if not completed"
+        }
+      ]
+    },
+    {
+      "name": "ReferralStats",
+      "description": "Aggregated referral statistics for user",
+      "fields": [
+        {
+          "name": "user",
+          "type": "publicKey",
+          "description": "User account"
+        },
+        {
+          "name": "totalReferrals",
+          "type": "u32",
+          "description": "Total number of users referred"
+        },
+        {
+          "name": "completedReferrals",
+          "type": "u32",
+          "description": "Number of completed referrals (first stream triggered)"
+        },
+        {
+          "name": "pendingReferrals",
+          "type": "u32",
+          "description": "Number of pending referrals"
+        },
+        {
+          "name": "totalRewardsEarned",
+          "type": "u64",
+          "description": "Total BZY earned from referrals"
+        },
+        {
+          "name": "lastUpdated",
+          "type": "i64",
+          "description": "Last update timestamp"
+        }
+      ]
+    },
+    {
+      "name": "PaymentRecord",
+      "description": "Payment transaction record for auditing",
+      "fields": [
+        {
+          "name": "from",
+          "type": "publicKey",
+          "description": "Sender address"
+        },
+        {
+          "name": "to",
+          "type": "publicKey",
+          "description": "Recipient address"
+        },
+        {
+          "name": "amount",
+          "type": "u64",
+          "description": "BZY amount transferred"
+        },
+        {
+          "name": "paymentType",
+          "type": "string",
+          "enum": ["stream_reward", "referral_reward", "artist_payment", "withdrawal"],
+          "description": "Type of payment"
+        },
+        {
+          "name": "reference",
+          "type": "string",
+          "description": "Reference ID (stream hash, referral code, etc.)"
+        },
+        {
+          "name": "timestamp",
+          "type": "i64",
+          "description": "Payment timestamp"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "enum": ["pending", "completed", "failed"],
+          "description": "Payment status"
+        }
+      ]
+    }
+  ],
+  "instructions": [
+    {
+      "name": "InitializeUser",
+      "description": "Create a new user account on SoundMoney",
+      "accounts": [
+        {
+          "name": "user",
+          "type": "signer",
+          "description": "User's wallet address"
+        },
+        {
+          "name": "userAccount",
+          "type": "writable",
+          "description": "User account to initialize"
+        },
+        {
+          "name": "systemProgram",
+          "type": "const",
+          "description": "System Program"
+        }
+      ],
+      "args": [
+        {
+          "name": "username",
+          "type": "string",
+          "description": "User's display name"
+        },
+        {
+          "name": "email",
+          "type": "string",
+          "description": "User's email address"
+        }
+      ],
+      "returns": {
+        "type": "publicKey",
+        "description": "Created user account address"
+      }
+    },
+    {
+      "name": "RecordStream",
+      "description": "Record a streaming session and calculate rewards",
+      "accounts": [
+        {
+          "name": "user",
+          "type": "signer",
+          "description": "User streaming the music"
+        },
+        {
+          "name": "userAccount",
+          "type": "writable",
+          "description": "User's account to update"
+        },
+        {
+          "name": "streamSession",
+          "type": "writable",
+          "description": "Streaming session record"
+        },
+        {
+          "name": "artist",
+          "type": "writable",
+          "description": "Artist's account (receives portion)"
+        }
+      ],
+      "args": [
+        {
+          "name": "trackId",
+          "type": "string",
+          "description": "Track identifier"
+        },
+        {
+          "name": "platform",
+          "type": "string",
+          "enum": ["audius", "spotify", "local"],
+          "description": "Music platform"
+        },
+        {
+          "name": "durationMs",
+          "type": "u64",
+          "description": "Stream duration in milliseconds"
+        },
+        {
+          "name": "startTimestamp",
+          "type": "i64",
+          "description": "Stream start timestamp"
+        }
+      ],
+      "returns": {
+        "type": "u64",
+        "description": "BZY earned from stream"
+      }
+    },
+    {
+      "name": "CreateReferralLink",
+      "description": "Generate a referral link for a user",
+      "accounts": [
+        {
+          "name": "user",
+          "type": "signer",
+          "description": "User creating referral link"
+        },
+        {
+          "name": "userAccount",
+          "type": "writable",
+          "description": "User's account"
+        }
+      ],
+      "args": [],
+      "returns": {
+        "type": "string",
+        "description": "Generated referral code"
+      }
+    },
+    {
+      "name": "UseReferralCode",
+      "description": "Register a new user with referral code",
+      "accounts": [
+        {
+          "name": "newUser",
+          "type": "signer",
+          "description": "New user being referred"
+        },
+        {
+          "name": "referrer",
+          "type": "writable",
+          "description": "User who referred"
+        },
+        {
+          "name": "referralRecord",
+          "type": "writable",
+          "description": "Referral record to create"
+        },
+        {
+          "name": "newUserAccount",
+          "type": "writable",
+          "description": "New user's account"
+        }
+      ],
+      "args": [
+        {
+          "name": "referralCode",
+          "type": "string",
+          "description": "Referral code to use"
+        },
+        {
+          "name": "username",
+          "type": "string",
+          "description": "New user's display name"
+        },
+        {
+          "name": "email",
+          "type": "string",
+          "description": "New user's email"
+        }
+      ],
+      "returns": {
+        "type": "publicKey",
+        "description": "Created user account address"
+      }
+    },
+    {
+      "name": "TriggerReferralReward",
+      "description": "Trigger referral reward when referred user completes first stream",
+      "accounts": [
+        {
+          "name": "referrer",
+          "type": "writable",
+          "description": "User who referred"
+        },
+        {
+          "name": "referral",
+          "type": "writable",
+          "description": "Referred user"
+        },
+        {
+          "name": "referralRecord",
+          "type": "writable",
+          "description": "Referral record to update"
+        },
+        {
+          "name": "referralStats",
+          "type": "writable",
+          "description": "Referral stats to update"
+        },
+        {
+          "name": "paymentRecord",
+          "type": "writable",
+          "description": "Payment record for audit"
+        }
+      ],
+      "args": [
+        {
+          "name": "referralCode",
+          "type": "string",
+          "description": "Referral code"
+        },
+        {
+          "name": "firstStreamEarnings",
+          "type": "u64",
+          "description": "First week streaming earnings"
+        }
+      ],
+      "returns": {
+        "type": "object",
+        "fields": [
+          {
+            "name": "referrerReward",
+            "type": "u64",
+            "description": "BZY earned by referrer"
+          },
+          {
+            "name": "referralBonus",
+            "type": "u64",
+            "description": "Bonus BZY for referred user"
+          }
+        ]
+      }
+    },
+    {
+      "name": "WithdrawBZY",
+      "description": "Withdraw earned BZY tokens to wallet",
+      "accounts": [
+        {
+          "name": "user",
+          "type": "signer",
+          "description": "User withdrawing"
+        },
+        {
+          "name": "userAccount",
+          "type": "writable",
+          "description": "User's account to debit"
+        },
+        {
+          "name": "userWallet",
+          "type": "writable",
+          "description": "User's token wallet"
+        },
+        {
+          "name": "paymentRecord",
+          "type": "writable",
+          "description": "Payment record for audit"
+        },
+        {
+          "name": "tokenProgram",
+          "type": "const",
+          "description": "Token Program"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64",
+          "description": "BZY amount to withdraw"
+        }
+      ],
+      "returns": {
+        "type": "object",
+        "fields": [
+          {
+            "name": "success",
+            "type": "bool",
+            "description": "Withdrawal successful"
+          },
+          {
+            "name": "transactionHash",
+            "type": "string",
+            "description": "Transaction hash"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GetReferralStats",
+      "description": "Retrieve referral statistics for user",
+      "accounts": [
+        {
+          "name": "user",
+          "type": "readonly",
+          "description": "User account"
+        }
+      ],
+      "args": [],
+      "returns": {
+        "type": "object",
+        "fields": [
+          {
+            "name": "totalReferrals",
+            "type": "u32"
+          },
+          {
+            "name": "completedReferrals",
+            "type": "u32"
+          },
+          {
+            "name": "pendingReferrals",
+            "type": "u32"
+          },
+          {
+            "name": "totalRewardsEarned",
+            "type": "u64"
+          }
+        ]
+      }
+    }
+  ],
+  "events": [
+    {
+      "name": "UserCreated",
+      "description": "Emitted when a new user account is created",
+      "fields": [
+        {
+          "name": "userAddress",
+          "type": "publicKey",
+          "description": "Address of created user"
+        },
+        {
+          "name": "username",
+          "type": "string"
+        },
+        {
+          "name": "timestamp",
+          "type": "i64"
+        }
+      ]
+    },
+    {
+      "name": "StreamRecorded",
+      "description": "Emitted when a streaming session is recorded",
+      "fields": [
+        {
+          "name": "user",
+          "type": "publicKey"
+        },
+        {
+          "name": "trackId",
+          "type": "string"
+        },
+        {
+          "name": "durationMs",
+          "type": "u64"
+        },
+        {
+          "name": "bzyEarned",
+          "type": "u64"
+        },
+        {
+          "name": "timestamp",
+          "type": "i64"
+        }
+      ]
+    },
+    {
+      "name": "ReferralCreated",
+      "description": "Emitted when a referral link is created",
+      "fields": [
+        {
+          "name": "referrer",
+          "type": "publicKey"
+        },
+        {
+          "name": "referralCode",
+          "type": "string"
+        },
+        {
+          "name": "timestamp",
+          "type": "i64"
+        }
+      ]
+    },
+    {
+      "name": "ReferralCompleted",
+      "description": "Emitted when a referral is completed (first stream)",
+      "fields": [
+        {
+          "name": "referrer",
+          "type": "publicKey"
+        },
+        {
+          "name": "referral",
+          "type": "publicKey"
+        },
+        {
+          "name": "referrerReward",
+          "type": "u64"
+        },
+        {
+          "name": "referralBonus",
+          "type": "u64"
+        },
+        {
+          "name": "timestamp",
+          "type": "i64"
+        }
+      ]
+    },
+    {
+      "name": "WithdrawalCompleted",
+      "description": "Emitted when user withdraws BZY",
+      "fields": [
+        {
+          "name": "user",
+          "type": "publicKey"
+        },
+        {
+          "name": "amount",
+          "type": "u64"
+        },
+        {
+          "name": "transactionHash",
+          "type": "string"
+        },
+        {
+          "name": "timestamp",
+          "type": "i64"
+        }
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "InvalidReferralCode",
+      "message": "Provided referral code is invalid or expired"
+    },
+    {
+      "code": 6001,
+      "name": "InsufficientBalance",
+      "message": "User does not have enough BZY for this operation"
+    },
+    {
+      "code": 6002,
+      "name": "ReferralAlreadyUsed",
+      "message": "User cannot use the same referral code twice"
+    },
+    {
+      "code": 6003,
+      "name": "InvalidStreamDuration",
+      "message": "Stream duration is below minimum required"
+    },
+    {
+      "code": 6004,
+      "name": "UserNotFound",
+      "message": "User account does not exist"
+    },
+    {
+      "code": 6005,
+      "name": "Unauthorized",
+      "message": "User is not authorized for this operation"
+    },
+    {
+      "code": 6006,
+      "name": "ReferralExpired",
+      "message": "Referral offer has expired"
+    },
+    {
+      "code": 6007,
+      "name": "PaymentFailed",
+      "message": "Payment processing failed"
+    }
+  ],
+  "types": {
+    "Platform": {
+      "type": "enum",
+      "variants": ["audius", "spotify", "local"]
+    },
+    "ReferralStatus": {
+      "type": "enum",
+      "variants": ["pending", "completed", "expired"]
+    },
+    "PaymentType": {
+      "type": "enum",
+      "variants": ["stream_reward", "referral_reward", "artist_payment", "withdrawal"]
+    },
+    "PaymentStatus": {
+      "type": "enum",
+      "variants": ["pending", "completed", "failed"]
+    }
+  },
+  "statistics": {
+    "totalUsers": 0,
+    "totalStreams": 0,
+    "totalBzyDistributed": 0,
+    "totalReferralsCreated": 0,
+    "totalReferralsCompleted": 0,
+    "averageStreamDuration": 0,
+    "averageBzyPerStream": 1000
+  }
+}
