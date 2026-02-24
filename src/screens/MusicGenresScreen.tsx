@@ -263,6 +263,10 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
     try {
       console.log(`🎵 Starting playback and payment stream for track: ${track.title}`);
       console.log(`💰 Flow rate: ${track.streamPrice} BZY/second to ${track.artist}`);
+      console.log(`🔗 Audio URL provided: ${track.audioUrl ? 'YES' : 'NO'}`);
+      if (track.audioUrl) {
+        console.log(`   URL: ${track.audioUrl.substring(0, 80)}...`);
+      }
 
       setPaymentStream({
         isActive: true,
@@ -276,6 +280,7 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
 
       // Start audio playback if URL is available
       if (track.audioUrl) {
+        console.log(`▶️ Attempting audio playback with URL...`);
         const success = await playTrack({
           id: track.id,
           title: track.title,
@@ -287,11 +292,14 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
         if (!success) {
           console.warn('⚠️ Audio playback failed, continuing with payment stream');
           Alert.alert('Audio Unavailable', 'Track audio is not available, but streaming payment continues.');
+        } else {
+          console.log('✅ Audio playback started');
         }
       } else {
         console.warn('⚠️ No audio URL available for track');
       }
 
+      console.log('📊 Starting streaming counter...');
       startStreamingCounter();
     } catch (error) {
       console.error('Failed to start payment stream:', error);
@@ -299,68 +307,26 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
     }
   };
 
-  const stopPaymentStream = async () => {
-    try {
-      // Stop audio playback
-      await stopPlayback();
-
-      if (paymentStream.isActive && currentTrack && user?.id) {
-        const streamDuration = paymentStream.startTime ? Math.floor((Date.now() - paymentStream.startTime) / 1000) : 0;
-
-        console.log('⏹️  Stopping payment stream');
-        console.log(`Total streamed: ${paymentStream.totalStreamed} BZY`);
-        console.log(`Duration: ${streamDuration} seconds`);
-
-        try {
-          await streamingHistoryService.recordStream(
-            user.id,
-            'music',
-            currentTrack.id,
-            currentTrack.title,
-            currentTrack.artist,
-            paymentStream.totalStreamed,
-            paymentStream.flowRate,
-            streamDuration,
-            paymentStream.recipient
-          );
-          console.log(`✅ Stream recorded in history: ${currentTrack.title}`);
-        } catch (recordError) {
-          console.error('Failed to record stream:', recordError);
-        }
-
-        setPaymentStream({
-          isActive: false,
-          flowRate: '0',
-          totalStreamed: '0',
-          recipient: '',
-        });
-
-        if (currentTrack) {
-          setCurrentTrack({ ...currentTrack, isPlaying: false });
-        }
-
-        // Navigate to Dashboard in Account section after stopping stream
-        console.log('📊 Navigating to Dashboard to view earnings...');
-        setTimeout(() => {
-          navigation.navigate('Account', {
-            screen: 'Dashboard',
-          });
-        }, 500);
-      }
-    } catch (error) {
-      console.error('Failed to stop payment stream:', error);
-    }
-  };
-
   const startStreamingCounter = () => {
+    console.log('💰 Initializing streaming counter (1 sec interval)...');
+    let tickCount = 0;
     const interval = setInterval(() => {
+      tickCount++;
       setPaymentStream(prev => {
         if (!prev.isActive) {
+          console.log(`⏹️ Counter stopped: isActive = false (after ${tickCount} ticks)`);
           clearInterval(interval);
           return prev;
         }
 
-        const newTotal = (parseFloat(prev.totalStreamed) + parseFloat(prev.flowRate)).toFixed(6);
+        const flowRateNum = parseFloat(prev.flowRate);
+        const currentTotal = parseFloat(prev.totalStreamed);
+        const newTotal = (currentTotal + flowRateNum).toFixed(6);
+        
+        if (tickCount % 5 === 0 || tickCount <= 3) {
+          console.log(`⏱️ Tick ${tickCount}: ${prev.flowRate} BZY/sec → Total: ${newTotal}`);
+        }
+
         return {
           ...prev,
           totalStreamed: newTotal,
@@ -368,6 +334,8 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
       });
     }, 1000);
   };
+
+
 
   const renderGenreCard = ({ item }: { item: Genre }) => (
     <TouchableOpacity
