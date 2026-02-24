@@ -379,7 +379,7 @@ See `docs/SOUNDCLOUD_OAUTH_TESTING.md` for detailed testing procedures.
 - ✅ Play history tracking
 
 ### Phase 2: Advanced Features (In Progress)
-- 🔄 Artist coin marketplace expansion
+- 🔄 Streaming Token AMM/DEX Liquidity Pools
 - 🔄 Advanced staking mechanisms
 - 🔄 Governance participation
 - 🔄 Analytics improvements
