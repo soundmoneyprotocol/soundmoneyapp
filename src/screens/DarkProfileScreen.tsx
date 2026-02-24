@@ -21,6 +21,7 @@ import { MyProfileModal } from '../components/MyProfileModal';
 import { ChatModal } from '../components/ChatModal';
 import { WalletConnectionModal } from '../components/WalletConnectionModal';
 import { SoundMoneyProfileCreationModal } from '../components/SoundMoneyProfileCreationModal';
+import { ReferralModal } from '../components/ReferralModal';
 
 interface DarkProfileScreenProps {
   navigation: any;
@@ -45,6 +46,7 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
   const [chatModalVisible, setChatModalVisible] = useState(false);
   const [walletModalVisible, setWalletModalVisible] = useState(false);
   const [profileCreationModalVisible, setProfileCreationModalVisible] = useState(false);
+  const [referralModalVisible, setReferralModalVisible] = useState(false);
 
   const handleBack = () => {
     navigation.goBack();
@@ -97,6 +99,12 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
       title: 'My Profile',
       icon: 'person-outline',
       action: () => setMyProfileModalVisible(true),
+    },
+    {
+      id: 'referrals',
+      title: 'Refer Friends',
+      icon: 'people-outline',
+      action: () => setReferralModalVisible(true),
     },
     {
       id: 'uploads',
@@ -257,6 +265,12 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
       <WalletConnectionModal
         visible={walletModalVisible}
         onClose={() => setWalletModalVisible(false)}
+      />
+
+      {/* Referral Modal */}
+      <ReferralModal
+        visible={referralModalVisible}
+        onClose={() => setReferralModalVisible(false)}
       />
 
       {/* SoundMoney Profile Creation Modal */}
