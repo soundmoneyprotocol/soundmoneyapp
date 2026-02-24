@@ -259,15 +259,27 @@ export const ReferralModal: React.FC<ReferralModalProps> = ({ visible, onClose }
               <Ionicons name="star" size={20} color={colors.brand.accent} />
               <Text style={styles.infoTitle}>Reward Details</Text>
             </View>
-            <Text style={styles.infoText}>
-              🎁 <Text style={styles.infoBold}>You earn:</Text> 10% of your friend's first week streaming earnings
-            </Text>
-            <Text style={styles.infoText}>
-              🎁 <Text style={styles.infoBold}>They earn:</Text> 10% bonus BZY on their first week of streaming
-            </Text>
-            <Text style={styles.infoText}>
-              ♾️ <Text style={styles.infoBold}>Unlimited:</Text> Refer as many friends as you want!
-            </Text>
+            <View style={styles.infoBullet}>
+              <Text style={styles.infoBulletText}>🎁 </Text>
+              <Text style={styles.infoText}>
+                <Text style={styles.infoBold}>You earn: </Text>
+                10% of your friend's first week streaming earnings
+              </Text>
+            </View>
+            <View style={styles.infoBullet}>
+              <Text style={styles.infoBulletText}>🎁 </Text>
+              <Text style={styles.infoText}>
+                <Text style={styles.infoBold}>They earn: </Text>
+                10% bonus BZY on their first week of streaming
+              </Text>
+            </View>
+            <View style={styles.infoBullet}>
+              <Text style={styles.infoBulletText}>♾️ </Text>
+              <Text style={styles.infoText}>
+                <Text style={styles.infoBold}>Unlimited: </Text>
+                Refer as many friends as you want!
+              </Text>
+            </View>
           </View>
 
           {/* CTA Button */}
@@ -482,11 +494,21 @@ const styles = StyleSheet.create({
     color: colors.text.primary,
     fontWeight: '600',
   },
+  infoBullet: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginBottom: spacing.sm,
+    gap: spacing.xs,
+  },
+  infoBulletText: {
+    fontSize: 16,
+    marginTop: 2,
+  },
   infoText: {
     ...typography.caption,
     color: colors.text.secondary,
-    marginBottom: spacing.sm,
     lineHeight: 18,
+    flex: 1,
   },
   infoBold: {
     fontWeight: '600',
