@@ -14,13 +14,13 @@ A comprehensive React Native mobile application for the SoundMoney Protocol, ena
 ### 💰 Creator Monetization
 - **Direct Fan-to-Artist Payments**: Artists receive 95% of payment from fans
 - **Streaming Pool Deployment**: Create and manage Solana-based streaming pools
-- **Artist Coins**: Launch creator tokens with community engagement features
-- **Staking & Rewards**: Earn BZY tokens through artist coin staking
+- **Streaming Tokens**: Launch streaming tokens with community engagement features
+- **Staking & Rewards**: Earn BZY tokens through streaming token staking
 - **Creator Profiles**: Showcase artist information and earnings
 
 ### 💎 Token Economics (BZY)
 - **Streaming Token**: Platform-native token for all transactions
-- **BEZY Allocation**: Core Team (20%), Community (30%), Liquidity (20%), Treasury (15%), Rewards (15%)
+- **BEZY Allocation**: Community (20%), Artists (30%), Liquidity (20%), Treasury (15%), Rewards (15%)
 - **Burn-to-Airdrop**: 10x multiplier system for token optimization
 - **SAGA Integration**: Cross-chain token bridge for Saga blockchain
 
