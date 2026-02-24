@@ -21,6 +21,8 @@ import { MyProfileModal } from '../components/MyProfileModal';
 import { ChatModal } from '../components/ChatModal';
 import { WalletConnectionModal } from '../components/WalletConnectionModal';
 import { SoundMoneyProfileCreationModal } from '../components/SoundMoneyProfileCreationModal';
+import { ReferralModal } from '../components/ReferralModal';
+import { TapestryProfileDisplay } from '../components/TapestryProfileDisplay';
 
 interface DarkProfileScreenProps {
   navigation: any;
@@ -37,7 +39,8 @@ interface MenuItem {
 export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation }) => {
   const { user, signOut } = useAuth();
   const [uploadsModalVisible, setUploadsModalVisible] = useState(false);
-  const [downloadsModalVisible, setDownloadsModalVisible] = useState(false);  const [tokensModalVisible, setTokensModalVisible] = useState(false);
+  const [downloadsModalVisible, setDownloadsModalVisible] = useState(false);
+  const [tokensModalVisible, setTokensModalVisible] = useState(false);
   const [activityModalVisible, setActivityModalVisible] = useState(false);
   const [playlistModalVisible, setPlaylistModalVisible] = useState(false);
   const [feedModalVisible, setFeedModalVisible] = useState(false);
@@ -45,6 +48,8 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
   const [chatModalVisible, setChatModalVisible] = useState(false);
   const [walletModalVisible, setWalletModalVisible] = useState(false);
   const [profileCreationModalVisible, setProfileCreationModalVisible] = useState(false);
+  const [referralModalVisible, setReferralModalVisible] = useState(false);
+  const [tapestryProfileVisible, setTapestryProfileVisible] = useState(false);
 
   const handleBack = () => {
     navigation.goBack();
@@ -99,12 +104,30 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
       action: () => setMyProfileModalVisible(true),
     },
     {
+      id: 'tapestry',
+      title: 'Tapestry Profile',
+      icon: 'people-circle-outline',
+      action: () => setTapestryProfileVisible(true),
+    },
+    {
+      id: 'referrals',
+      title: 'Refer Friends',
+      icon: 'share-social-outline',
+      action: () => setReferralModalVisible(true),
+    },
+    {
       id: 'uploads',
       title: 'My Uploads',
       icon: 'cloud-upload-outline',
       action: () => setUploadsModalVisible(true),
     },
-    {      id: 'downloads',      title: 'My Downloads',      icon: 'cloud-download-outline',      action: () => setDownloadsModalVisible(true),    },    {
+    {
+      id: 'downloads',
+      title: 'My Downloads',
+      icon: 'cloud-download-outline',
+      action: () => setDownloadsModalVisible(true),
+    },
+    {
       id: 'tokens',
       title: 'My Tokens',
       icon: 'logo-bitcoin',
@@ -216,7 +239,11 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
         visible={uploadsModalVisible}
         onClose={() => setUploadsModalVisible(false)}
       />
-      {/* My Downloads Modal */}      <MyDownloadsModal        visible={downloadsModalVisible}        onClose={() => setDownloadsModalVisible(false)}      />
+      {/* My Downloads Modal */}
+      <MyDownloadsModal
+        visible={downloadsModalVisible}
+        onClose={() => setDownloadsModalVisible(false)}
+      />
       {/* My Tokens Modal */}
       <MyTokensModal
         visible={tokensModalVisible}
@@ -257,6 +284,18 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
       <WalletConnectionModal
         visible={walletModalVisible}
         onClose={() => setWalletModalVisible(false)}
+      />
+
+      {/* Referral Modal */}
+      <ReferralModal
+        visible={referralModalVisible}
+        onClose={() => setReferralModalVisible(false)}
+      />
+
+      {/* Tapestry Profile Display */}
+      <TapestryProfileDisplay
+        visible={tapestryProfileVisible}
+        onClose={() => setTapestryProfileVisible(false)}
       />
 
       {/* SoundMoney Profile Creation Modal */}
