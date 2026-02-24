@@ -69,7 +69,7 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
 
   const handlePlayTrack = async (track: DownloadedTrack) => {
     console.log('▶️ Playing track:', track.title);
-    
+
     // Start play session tracking
     const playSession = await PlayHistoryService.startPlaySession(
       track.id,
@@ -77,13 +77,13 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
       track.artist,
       parseInt(track.duration.split(':')[0]) * 60 + parseInt(track.duration.split(':')[1]) // convert MM:SS to seconds
     );
-    
+
     // Simulate play for 5 seconds as demo (in production, this would be real audio player)
     await new Promise(resolve => setTimeout(resolve, 5000));
-    
+
     // End play session
     await PlayHistoryService.endPlaySession(playSession, 5);
-    
+
     Alert.alert(
       'Now Playing',
       `Playing: ${track.title} by ${track.artist}\n\n💰 You earned ~${(5 * 0.01 / 0.50).toFixed(2)} BZY from this play!`,
@@ -186,7 +186,7 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
   const renderDownloadItem = ({ item }: { item: DownloadedTrack }) => (
     <View style={styles.downloadItem}>
       <TouchableOpacity
-        style={styles.trackTouchable}
+        style={styles.trackContent}
         onPress={() => handlePlayTrack(item)}
         activeOpacity={0.7}
       >
@@ -195,8 +195,8 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
         </View>
 
         <View style={styles.trackInfoContainer}>
-          <Text style={styles.trackTitle}>{item.title}</Text>
-          <Text style={styles.trackArtist}>
+          <Text style={styles.trackTitle} numberOfLines={1}>{item.title}</Text>
+          <Text style={styles.trackArtist} numberOfLines={1}>
             {item.artist} • {item.duration}
           </Text>
           <Text style={styles.downloadDate}>
@@ -214,18 +214,10 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
         disabled={item.isDownloadedToDevice}
       >
         <Ionicons
-          name={item.isDownloadedToDevice ? 'checkmark-circle' : 'cloud-download'}
-          size={18}
+          name={item.isDownloadedToDevice ? 'checkmark-circle' : 'cloud-download-outline'}
+          size={24}
           color={item.isDownloadedToDevice ? colors.brand.success : colors.brand.accent}
         />
-        <Text
-          style={[
-            styles.downloadButtonText,
-            item.isDownloadedToDevice && styles.downloadedButtonText,
-          ]}
-        >
-          {item.isDownloadedToDevice ? 'Saved' : 'Save to iPhone'}
-        </Text>
       </TouchableOpacity>
     </View>
   );
@@ -305,7 +297,7 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
               <View style={styles.infoContent}>
                 <Text style={styles.infoTitle}>Download to Device</Text>
                 <Text style={styles.infoText}>
-                  Tap the "Download" button to save tracks locally on your device. Downloaded tracks can be played offline anytime!
+                  Tap the cloud icon to save tracks locally on your device. Downloaded tracks can be played offline anytime!
                 </Text>
               </View>
             </View>
@@ -379,6 +371,8 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
               </View>
             </View>
           </View>
+        </Modal>
+
         {/* Save to iPhone Modal */}
         <Modal
           visible={showSaveModal}
@@ -436,14 +430,12 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
                   style={styles.confirmButton}
                   onPress={handleConfirmDownload}
                 >
-                  <Ionicons name="cloud-download" size={20} color={colors.background.primary} />
+                  <Ionicons name="cloud-download-outline" size={20} color={colors.background.primary} />
                   <Text style={styles.confirmButtonText}>Save to iPhone</Text>
                 </TouchableOpacity>
               </View>
             </View>
           </View>
-        </Modal>
-
         </Modal>
       </LinearGradient>
     </SafeAreaView>
@@ -571,13 +563,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border.primary,
     overflow: 'hidden',
-    paddingBottom: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingRight: spacing.md,
   },
-  trackTouchable: {
+  trackContent: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'flex-start',
     padding: spacing.md,
-    paddingBottom: spacing.sm,
     gap: spacing.md,
   },
   trackIcon: {
@@ -587,12 +581,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brand.accent + '20',
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   trackIconEmoji: {
     fontSize: 24,
   },
   trackInfoContainer: {
     flex: 1,
+    minWidth: 0,
   },
   trackTitle: {
     ...typography.body,
@@ -611,26 +607,14 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   downloadButton: {
-    flexDirection: 'row',
+    padding: spacing.md,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
-    marginHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
-    backgroundColor: colors.brand.accent + '20',
-    borderRadius: 8,
-    gap: spacing.sm,
+    flexShrink: 0,
   },
   downloadedButton: {
-    backgroundColor: colors.brand.success + '20',
-  },
-  downloadButtonText: {
-    ...typography.small,
-    fontWeight: '600',
-    color: colors.brand.accent,
-  },
-  downloadedButtonText: {
-    color: colors.brand.success,
+    opacity: 0.5,
   },
   infoCard: {
     flexDirection: 'row',

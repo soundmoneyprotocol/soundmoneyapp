@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, typography } from '../theme/colors';
 import { useAuth } from '../context/AuthContext';
 import { MyUploadsModal } from '../components/MyUploadsModal';
+import { MyDownloadsModal } from '../components/MyDownloadsModal';
 import { MyTokensModal } from '../components/MyTokensModal';
 import { ActivityModal } from '../components/ActivityModal';
 import { PlaylistModal } from '../components/PlaylistModal';
@@ -36,7 +37,7 @@ interface MenuItem {
 export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation }) => {
   const { user, signOut } = useAuth();
   const [uploadsModalVisible, setUploadsModalVisible] = useState(false);
-  const [tokensModalVisible, setTokensModalVisible] = useState(false);
+  const [downloadsModalVisible, setDownloadsModalVisible] = useState(false);  const [tokensModalVisible, setTokensModalVisible] = useState(false);
   const [activityModalVisible, setActivityModalVisible] = useState(false);
   const [playlistModalVisible, setPlaylistModalVisible] = useState(false);
   const [feedModalVisible, setFeedModalVisible] = useState(false);
@@ -103,7 +104,7 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
       icon: 'cloud-upload-outline',
       action: () => setUploadsModalVisible(true),
     },
-    {
+    {      id: 'downloads',      title: 'My Downloads',      icon: 'cloud-download-outline',      action: () => setDownloadsModalVisible(true),    },    {
       id: 'tokens',
       title: 'My Tokens',
       icon: 'logo-bitcoin',
@@ -215,7 +216,7 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
         visible={uploadsModalVisible}
         onClose={() => setUploadsModalVisible(false)}
       />
-
+      {/* My Downloads Modal */}      <MyDownloadsModal        visible={downloadsModalVisible}        onClose={() => setDownloadsModalVisible(false)}      />
       {/* My Tokens Modal */}
       <MyTokensModal
         visible={tokensModalVisible}

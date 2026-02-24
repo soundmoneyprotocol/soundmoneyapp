@@ -1,7 +1,7 @@
 /**
  * OAuth Callback Routes
  *
- * Handles OAuth callbacks from Audius and Spotify, exchanges authorization codes for tokens,
+ * Handles OAuth callbacks from Audius, Spotify, and SoundCloud, exchanges authorization codes for tokens,
  * and delivers tokens back to the React Native app via postMessage in WebView
  */
 
@@ -160,6 +160,100 @@ router.get('/spotify/callback', asyncHandler(async (req, res) => {
     return res.send(getSuccessHtml('spotify', access_token));
   } catch (error) {
     console.error('❌ Spotify token exchange error:', error);
+
+    const errorMessage = error instanceof Error ? error.message : 'Token exchange failed';
+    return res.status(500).send(getErrorHtml(
+      'server_error',
+      errorMessage
+    ));
+  }
+}));
+
+/**
+ * SoundCloud OAuth Callback Handler
+ *
+ * According to SoundCloud OAuth 2.1 documentation:
+ * https://developers.soundcloud.com/docs/api/guide
+ *
+ * Receives: authorization code and state from SoundCloud
+ * Exchanges: code + PKCE verifier for access token
+ * Returns: HTML page that posts token back to WebView via postMessage
+ *
+ * Note: SoundCloud requires PKCE (Proof Key for Public Clients)
+ * PKCE verifier is stored in session and must be included in token exchange
+ */
+router.get('/soundcloud/callback', asyncHandler(async (req, res) => {
+  const { code, state, error, error_description } = req.query;
+
+  console.log('🎵 SoundCloud OAuth Callback received');
+  console.log(`   Code: ${code ? '✓ Present' : '✗ Missing'}`);
+  console.log(`   State: ${state ? '✓ Present' : '✗ Missing'}`);
+
+  // Handle OAuth errors from SoundCloud
+  if (error) {
+    console.error('❌ SoundCloud OAuth Error:', error, error_description);
+    return res.send(getErrorHtml(
+      error as string,
+      error_description as string || 'OAuth authentication failed'
+    ));
+  }
+
+  // Validate required parameters
+  if (!code) {
+    console.error('❌ Missing authorization code');
+    return res.status(400).send(getErrorHtml(
+      'invalid_request',
+      'Authorization code not provided'
+    ));
+  }
+
+  try {
+    // Get PKCE verifier from session or request
+    // In a real implementation, this would be stored in session during authorization request
+    // For now, we'll retrieve it from the request or use a placeholder
+    // The mobile app will need to handle PKCE verification
+    const codeVerifier = req.query.code_verifier as string || '';
+
+    // Exchange authorization code for access token using PKCE
+    // SoundCloud token endpoint
+    const tokenResponse = await axios.post(
+      'https://api.soundcloud.com/oauth2/token',
+      new URLSearchParams({
+        client_id: process.env.SOUNDCLOUD_CLIENT_ID || '',
+        client_secret: process.env.SOUNDCLOUD_CLIENT_SECRET || '',
+        grant_type: 'authorization_code',
+        redirect_uri: req.get('origin') ?
+          `${req.protocol}://${req.get('host')}/api/oauth/soundcloud/callback` :
+          process.env.SOUNDCLOUD_REDIRECT_URI || '',
+        code: code as string,
+        // PKCE verifier - required by SoundCloud OAuth 2.1
+        code_verifier: codeVerifier,
+        scope: 'non-expiring login user:read:private',
+      }).toString(),
+      {
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+      }
+    );
+
+    const { access_token, scope } = tokenResponse.data;
+
+    if (!access_token) {
+      console.error('❌ No access token in SoundCloud response');
+      return res.status(500).send(getErrorHtml(
+        'server_error',
+        'Failed to obtain access token from SoundCloud'
+      ));
+    }
+
+    console.log('✅ SoundCloud access token obtained successfully');
+    console.log(`   Scopes: ${scope}`);
+
+    // Return HTML that posts token back to WebView
+    return res.send(getSuccessHtml('soundcloud', access_token));
+  } catch (error) {
+    console.error('❌ SoundCloud token exchange error:', error);
 
     const errorMessage = error instanceof Error ? error.message : 'Token exchange failed';
     return res.status(500).send(getErrorHtml(
