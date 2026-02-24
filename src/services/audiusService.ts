@@ -157,6 +157,28 @@ class AudiusService {
   }
 
   /**
+   * Get the best available audio URL from a track
+   * Priority: preview_url (direct MP3) > stream_url > constructed endpoint
+   */
+  private getBestAudioUrl(audiusTrack: AudiusTrack): string {
+    // Priority 1: preview_url - direct MP3 from Audius, usually 30 seconds
+    if (audiusTrack.preview_url) {
+      console.log(`🎵 Using preview URL for "${audiusTrack.title}"`);
+      return audiusTrack.preview_url;
+    }
+
+    // Priority 2: stream_url - full track stream if available from API
+    if (audiusTrack.stream_url) {
+      console.log(`🎵 Using stream URL for "${audiusTrack.title}"`);
+      return audiusTrack.stream_url;
+    }
+
+    // Priority 3: Construct stream endpoint (fallback)
+    console.log(`⚠️ Constructing stream endpoint for "${audiusTrack.title}"`);
+    return this.getStreamUrl(audiusTrack.id);
+  }
+
+  /**
    * Convert Audius track to app format
    */
   convertToAppTrack(audiusTrack: AudiusTrack) {
@@ -164,6 +186,9 @@ class AudiusService {
     const minutes = Math.floor(durationSeconds / 60);
     const seconds = durationSeconds % 60;
     const durationFormatted = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+
+    // Get the best available audio URL
+    const audioUrl = this.getBestAudioUrl(audiusTrack);
 
     return {
       id: audiusTrack.id,
@@ -181,8 +206,8 @@ class AudiusService {
       favoriteCount: audiusTrack.favorite_count,
       description: audiusTrack.description,
       audiusId: audiusTrack.id,
-      audioUrl: this.getStreamUrl(audiusTrack.id),
-      preview: audiusTrack.preview_url || this.getStreamUrl(audiusTrack.id),
+      audioUrl: audioUrl, // Now uses best available URL
+      preview: audioUrl,
     };
   }
 }
