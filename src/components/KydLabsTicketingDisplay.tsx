@@ -21,6 +21,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, typography } from '../theme/colors';
 import { kydlabsService, KydLabsEvent } from '../services/kydlabsService';
+import { TicketPurchaseModal } from './TicketPurchaseModal';
 
 const { width } = Dimensions.get('window');
 const CARD_WIDTH = width - spacing.lg * 2;
@@ -37,6 +38,8 @@ export const KydLabsTicketingDisplay: React.FC<KydLabsTicketingDisplayProps> = (
   const [events, setEvents] = useState<KydLabsEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [purchaseModalVisible, setPurchaseModalVisible] = useState(false);
+  const [selectedEventForPurchase, setSelectedEventForPurchase] = useState<KydLabsEvent | null>(null);
 
   useEffect(() => {
     loadRecommendedEvents();
@@ -76,10 +79,9 @@ export const KydLabsTicketingDisplay: React.FC<KydLabsTicketingDisplayProps> = (
 
   const handleGetTickets = (event: KydLabsEvent) => {
     console.log('🎫 Opening ticket purchase for:', event.title);
-    // TODO: Integrate with ticket purchasing system or open KydLabs link
-    Alert.alert('Tickets', `Getting tickets for ${event.title}...`);
+    setSelectedEventForPurchase(event);
+    setPurchaseModalVisible(true);
   };
-
   const handleRsvp = (event: KydLabsEvent) => {
     console.log('🎫 RSVP to event:', event.title);
     Alert.alert(
@@ -322,6 +324,19 @@ export const KydLabsTicketingDisplay: React.FC<KydLabsTicketingDisplayProps> = (
           <Text style={{ fontWeight: '600', color: colors.brand.accent }}>KydLabs</Text>
         </Text>
       </View>
+
+      <TicketPurchaseModal
+        visible={purchaseModalVisible}
+        event={selectedEventForPurchase}
+        onClose={() => {
+          setPurchaseModalVisible(false);
+          setSelectedEventForPurchase(null);
+        }}
+        onPurchaseSuccess={() => {
+          // TODO: Navigate to My Tickets
+          setPurchaseModalVisible(false);
+        }}
+      />
     </View>
   );
 };
