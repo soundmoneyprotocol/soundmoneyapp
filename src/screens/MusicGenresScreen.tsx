@@ -76,6 +76,7 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
   const [audiusTracks, setAudiusTracks] = useState<Track[]>([]);
   const [loadingAudius, setLoadingAudius] = useState(false);
   const glowAnimation = useRef(new Animated.Value(0)).current;
+  const streamingIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const [paymentStream, setPaymentStream] = useState<PaymentStream>({
     isActive: false,
     flowRate: '0',
@@ -263,6 +264,10 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
     try {
       console.log(`🎵 Starting playback and payment stream for track: ${track.title}`);
       console.log(`💰 Flow rate: ${track.streamPrice} BZY/second to ${track.artist}`);
+      console.log(`🔗 Audio URL provided: ${track.audioUrl ? 'YES' : 'NO'}`);
+      if (track.audioUrl) {
+        console.log(`   URL: ${track.audioUrl.substring(0, 80)}...`);
+      }
 
       setPaymentStream({
         isActive: true,
@@ -276,6 +281,7 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
 
       // Start audio playback if URL is available
       if (track.audioUrl) {
+        console.log(`▶️ Attempting audio playback with URL...`);
         const success = await playTrack({
           id: track.id,
           title: track.title,
@@ -287,11 +293,14 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
         if (!success) {
           console.warn('⚠️ Audio playback failed, continuing with payment stream');
           Alert.alert('Audio Unavailable', 'Track audio is not available, but streaming payment continues.');
+        } else {
+          console.log('✅ Audio playback started');
         }
       } else {
         console.warn('⚠️ No audio URL available for track');
       }
 
+      console.log('📊 Starting streaming counter...');
       startStreamingCounter();
     } catch (error) {
       console.error('Failed to start payment stream:', error);
@@ -301,6 +310,12 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
 
   const stopPaymentStream = async () => {
     try {
+      // Clear streaming counter interval
+      if (streamingIntervalRef.current) {
+        clearInterval(streamingIntervalRef.current);
+        streamingIntervalRef.current = null;
+      }
+
       // Stop audio playback
       await stopPlayback();
 
@@ -353,14 +368,34 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
   };
 
   const startStreamingCounter = () => {
-    const interval = setInterval(() => {
+    // Clear any existing interval
+    if (streamingIntervalRef.current) {
+      clearInterval(streamingIntervalRef.current);
+    }
+
+    console.log('💰 Initializing streaming counter (1 sec interval)...');
+    let tickCount = 0;
+    
+    streamingIntervalRef.current = setInterval(() => {
+      tickCount++;
       setPaymentStream(prev => {
         if (!prev.isActive) {
-          clearInterval(interval);
+          if (streamingIntervalRef.current) {
+            clearInterval(streamingIntervalRef.current);
+            streamingIntervalRef.current = null;
+          }
+          console.log(`⏹️ Counter stopped: isActive = false (after ${tickCount} ticks)`);
           return prev;
         }
 
-        const newTotal = (parseFloat(prev.totalStreamed) + parseFloat(prev.flowRate)).toFixed(6);
+        const flowRateNum = parseFloat(prev.flowRate);
+        const currentTotal = parseFloat(prev.totalStreamed);
+        const newTotal = (currentTotal + flowRateNum).toFixed(6);
+        
+        if (tickCount === 1 || tickCount % 5 === 0) {
+          console.log(`⏱️ Tick ${tickCount}: +${prev.flowRate} → Total: ${newTotal}`);
+        }
+
         return {
           ...prev,
           totalStreamed: newTotal,
@@ -368,6 +403,9 @@ export const MusicGenresScreen: React.FC<MusicGenresScreenProps> = ({ navigation
       });
     }, 1000);
   };
+
+
+
 
   const renderGenreCard = ({ item }: { item: Genre }) => (
     <TouchableOpacity
