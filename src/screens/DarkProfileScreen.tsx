@@ -23,6 +23,7 @@ import { ChatModal } from '../components/ChatModal';
 import { WalletConnectionModal } from '../components/WalletConnectionModal';
 import { SoundMoneyProfileCreationModal } from '../components/SoundMoneyProfileCreationModal';
 import { ReferralModal } from '../components/ReferralModal';
+import { TapestryProfileCreationModal } from '../components/TapestryProfileCreationModal';
 
 interface DarkProfileScreenProps {
   navigation: any;
@@ -49,6 +50,7 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
   const [chatModalVisible, setChatModalVisible] = useState(false);
   const [walletModalVisible, setWalletModalVisible] = useState(false);
   const [profileCreationModalVisible, setProfileCreationModalVisible] = useState(false);
+  const [tapestryProfileModalVisible, setTapestryProfileModalVisible] = useState(false);
   const [referralModalVisible, setReferralModalVisible] = useState(false);
 
   const handleBack = () => {
@@ -78,6 +80,12 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
       title: 'Create Your Profile',
       icon: 'create-outline',
       action: () => setProfileCreationModalVisible(true),
+    },
+    {
+      id: 'createtapestry',
+      title: 'Create Tapestry Profile',
+      icon: 'share-social-outline',
+      action: () => setTapestryProfileModalVisible(true),
     },
     {
       id: 'playlists',
@@ -311,6 +319,12 @@ export const DarkProfileScreen: React.FC<DarkProfileScreenProps> = ({ navigation
           }, 300);
         }}
       />
+
+      {/* Tapestry Profile Creation Modal */}
+      <TapestryProfileCreationModal
+        visible={tapestryProfileModalVisible}
+        onClose={() => setTapestryProfileModalVisible(false)}
+      />
     </SafeAreaView>
   );
 };
@@ -333,46 +347,43 @@ const styles = StyleSheet.create({
     marginLeft: -spacing.sm,
   },
   logoContainer: {
-    flex: 1,
     alignItems: 'center',
   },
   logo: {
-    width: 32,
-    height: 32,
-    backgroundColor: colors.brand.accent,
-    borderRadius: 6,
-    alignItems: 'center',
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.primary,
     justifyContent: 'center',
+    alignItems: 'center',
   },
   logoText: {
-    color: colors.background.primary,
-    fontSize: 18,
-    fontWeight: '700',
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: colors.background,
   },
   content: {
     flex: 1,
+    paddingHorizontal: spacing.lg,
   },
   userSection: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: spacing.lg,
-    borderBottomWidth: 1,
-    borderBottomColor: '#2a2a2a',
-    marginBottom: spacing.lg,
+    paddingVertical: spacing.lg,
   },
   userAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.brand.primary,
-    alignItems: 'center',
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: colors.primary,
     justifyContent: 'center',
+    alignItems: 'center',
     marginRight: spacing.md,
   },
   userAvatarText: {
-    color: colors.background.primary,
-    fontSize: 16,
+    fontSize: typography.sizes.lg,
     fontWeight: '600',
+    color: colors.background,
   },
   userInfo: {
     flex: 1,
@@ -381,7 +392,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   userName: {
-    ...typography.body,
+    fontSize: typography.sizes.md,
     fontWeight: '600',
     color: colors.text.primary,
   },
@@ -389,73 +400,79 @@ const styles = StyleSheet.create({
     padding: spacing.sm,
   },
   menuContainer: {
-    paddingHorizontal: spacing.lg,
-    gap: spacing.sm,
+    marginVertical: spacing.lg,
   },
   menuItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
-    borderRadius: 8,
-    backgroundColor: colors.background.card,
+    paddingHorizontal: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: '#2a2a2a',
+  },
+  dangerousMenuItem: {
+    marginTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: '#2a2a2a',
   },
   menuItemIcon: {
-    width: 24,
+    width: 36,
+    height: 36,
+    borderRadius: 8,
+    backgroundColor: colors.surface,
+    justifyContent: 'center',
     alignItems: 'center',
     marginRight: spacing.md,
   },
   menuItemText: {
-    ...typography.body,
-    fontWeight: '600',
-    color: colors.text.primary,
     flex: 1,
-  },
-  dangerousMenuItem: {
-    backgroundColor: colors.error + '15',
+    fontSize: typography.sizes.md,
+    color: colors.text.primary,
+    fontWeight: '500',
   },
   dangerousMenuText: {
     color: colors.error,
   },
   walletSection: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.lg,
-    marginTop: spacing.lg,
-    borderTopWidth: 1,
-    borderTopColor: '#2a2a2a',
+    marginVertical: spacing.lg,
   },
   walletItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
-    backgroundColor: colors.background.card,
-    borderRadius: 8,
+    paddingHorizontal: spacing.sm,
   },
   walletIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.surface,
+    justifyContent: 'center',
+    alignItems: 'center',
     marginRight: spacing.md,
   },
   walletIconCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: colors.brand.primary,
-    alignItems: 'center',
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: colors.primary,
     justifyContent: 'center',
+    alignItems: 'center',
   },
   walletIconText: {
-    fontSize: 16,
-    color: colors.brand.accent,
+    fontSize: typography.sizes.sm,
+    fontWeight: 'bold',
+    color: colors.background,
   },
   walletInfo: {
     flex: 1,
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
+    alignItems: 'center',
   },
   walletAddress: {
-    ...typography.body,
-    fontWeight: '500',
-    color: colors.text.primary,
+    fontSize: typography.sizes.sm,
+    color: colors.text.secondary,
+    fontFamily: 'monospace',
   },
 });

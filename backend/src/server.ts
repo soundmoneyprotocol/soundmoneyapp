@@ -15,6 +15,7 @@ console.log('STRIPE_SECRET_KEY:', process.env.STRIPE_SECRET_KEY ? '✅ Set' : '�
 console.log('PRIVY_CONFIG:', process.env.APP_ID ? '✅ Set' : '❌ Missing');
 console.log('ZEROX_API_KEY:', process.env.ZEROX_API_KEY ? '✅ Set' : '⚠️ Missing');
 console.log('ZERION_API_KEY:', process.env.ZERION_API_KEY ? '✅ Set' : '⚠️ Missing');
+console.log('TAPESTRY_API_KEY:', process.env.TAPESTRY_API_KEY ? '✅ Set' : '⚠️ Missing');
 
 import express from 'express';
 import cors from 'cors';
@@ -39,6 +40,7 @@ import privyRoutes from './routes/privy';
 import zeroxRoutes from './routes/zerox';
 import aiTradingRoutes from './routes/aiTrading';
 import solanaActionsRoutes from './routes/solanaActions';
+import tapestryRoutes from './routes/tapestry';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -111,6 +113,8 @@ app.use('/api/zerox', zeroxRoutes);
 app.use('/api/ai-trading', aiTradingRoutes);
 // Solana Actions/Blinks routes (no auth required - public shareable links)
 app.use('/api/solana-actions', solanaActionsRoutes);
+// Tapestry Social Protocol routes (no auth required for profile creation)
+app.use('/api/tapestry', tapestryRoutes);
 
 // Webhook routes (no auth required)
 app.use('/webhooks', webhookRoutes);
@@ -132,15 +136,16 @@ app.listen(PORT, () => {
   console.log(`
 🚀 SoundMoney Backend API Server Started
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-🌐 Server:     http://localhost:${PORT}
-📊 Health:     http://localhost:${PORT}/health
-🔗 API:        http://localhost:${PORT}/api
-🎵 OAuth:      http://localhost:${PORT}/api/oauth
-🪝 Webhooks:   http://localhost:${PORT}/webhooks
-🔐 Privy:      http://localhost:${PORT}/api/privy
-💱 0x Trading: http://localhost:${PORT}/api/zerox
-🤖 AI Trading: http://localhost:${PORT}/api/ai-trading
-🔗 Blinks:     http://localhost:${PORT}/api/solana-actions
+🌐 Server:       http://localhost:${PORT}
+📊 Health:       http://localhost:${PORT}/health
+🔗 API:          http://localhost:${PORT}/api
+🎵 OAuth:        http://localhost:${PORT}/api/oauth
+🪝 Webhooks:     http://localhost:${PORT}/webhooks
+🔐 Privy:        http://localhost:${PORT}/api/privy
+💱 0x Trading:   http://localhost:${PORT}/api/zerox
+🤖 AI Trading:   http://localhost:${PORT}/api/ai-trading
+🔗 Blinks:       http://localhost:${PORT}/api/solana-actions
+🧵 Tapestry:     http://localhost:${PORT}/api/tapestry
 🏗️  Environment: ${process.env.NODE_ENV}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   `);
