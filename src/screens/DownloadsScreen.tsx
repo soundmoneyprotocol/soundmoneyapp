@@ -88,9 +88,12 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
     return unsubscribe;
   }, [navigation, closeAllModals]);
 
-  // Three-layer modal cleanup: blur (tab navigation)
+  // Three-layer modal cleanup: blur (tab navigation) + initial focus close
   useFocusEffect(
     useCallback(() => {
+      // Close modals when component first gains focus (e.g., on app load or tab switch)
+      closeAllModals();
+
       return () => {
         // Component is losing focus (navigating away via tab or drawer)
         closeAllModals();
