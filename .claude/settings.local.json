@@ -79,7 +79,8 @@
       "WebFetch(domain:www.arweave.org)",
       "WebFetch(domain:developers.soundcloud.com)",
       "Bash(git checkout:*)",
-      "WebFetch(domain:kydlabs.com)"
+      "WebFetch(domain:kydlabs.com)",
+      "WebFetch(domain:docs.0x.org)"
     ],
     "deny": [],
     "ask": []

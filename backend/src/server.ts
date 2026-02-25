@@ -14,6 +14,7 @@ console.log('SUPABASE_SERVICE_KEY:', process.env.SUPABASE_SERVICE_KEY ? '✅ Set
 console.log('STRIPE_SECRET_KEY:', process.env.STRIPE_SECRET_KEY ? '✅ Set' : '❌ Missing');
 console.log('PRIVY_CONFIG:', process.env.APP_ID ? '✅ Set' : '❌ Missing');
 console.log('ZEROX_API_KEY:', process.env.ZEROX_API_KEY ? '✅ Set' : '⚠️ Missing');
+console.log('ZERION_API_KEY:', process.env.ZERION_API_KEY ? '✅ Set' : '⚠️ Missing');
 
 import express from 'express';
 import cors from 'cors';
@@ -36,6 +37,7 @@ import privacyRoutes from './routes/privacy';
 import marketDataRoutes from './routes/marketData';
 import privyRoutes from './routes/privy';
 import zeroxRoutes from './routes/zerox';
+import aiTradingRoutes from './routes/aiTrading';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -104,6 +106,8 @@ app.use('/api/privacy', authMiddleware, privacyRoutes);
 app.use('/api/market-data', marketDataRoutes);
 // 0x Protocol routes (quotes don't need auth, price/swap execution do)
 app.use('/api/zerox', zeroxRoutes);
+// AI Trading routes (powered by Zerion data + Claude analysis)
+app.use('/api/ai-trading', aiTradingRoutes);
 
 // Webhook routes (no auth required)
 app.use('/webhooks', webhookRoutes);
@@ -132,6 +136,7 @@ app.listen(PORT, () => {
 🪝 Webhooks:   http://localhost:${PORT}/webhooks
 🔐 Privy:      http://localhost:${PORT}/api/privy
 💱 0x Trading: http://localhost:${PORT}/api/zerox
+🤖 AI Trading: http://localhost:${PORT}/api/ai-trading
 🏗️  Environment: ${process.env.NODE_ENV}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   `);
