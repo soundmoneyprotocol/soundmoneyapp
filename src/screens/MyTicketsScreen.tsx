@@ -22,6 +22,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, typography } from '../theme/colors';
 import { cnftTicketingService, TicketNFT } from '../services/cnftTicketingService';
+import { walletManagementService } from '../services/walletManagementService';
 
 interface MyTicketsScreenProps {
   navigation?: any;
@@ -34,15 +35,29 @@ export const MyTicketsScreen: React.FC<MyTicketsScreenProps> = ({ navigation, ro
   const [refreshing, setRefreshing] = useState(false);
   const [stats, setStats] = useState<any>(null);
   const [filterTab, setFilterTab] = useState<'upcoming' | 'past' | 'all'>('upcoming');
-
-  // Mock user wallet (in real app, get from auth context)
-  const mockWalletAddress = '7h5Ky7n3Z2x9Q4w1p6m8L9v3c5d1e7f9g2h4j5k6l';
+  const [walletAddress, setWalletAddress] = useState<string | null>(null);
 
   useEffect(() => {
-    loadTickets();
+    loadWalletAndTickets();
   }, []);
 
-  const loadTickets = async () => {
+  const loadWalletAndTickets = async () => {
+    try {
+      // First, get the wallet address
+      const primaryWallet = await walletManagementService.getPrimaryWallet();
+      const wallet = primaryWallet?.address || '7h5Ky7n3Z2x9Q4w1p6m8L9v3c5d1e7f9g2h4j5k6l'; // Fallback to demo wallet
+      setWalletAddress(wallet);
+
+      // Then load tickets
+      await loadTickets(wallet);
+    } catch (error) {
+      console.error('Failed to load wallet:', error);
+      // Fallback to demo wallet
+      await loadTickets('7h5Ky7n3Z2x9Q4w1p6m8L9v3c5d1e7f9g2h4j5k6l');
+    }
+  };
+
+  const loadTickets = async (wallet: string) => {
     try {
       setLoading(true);
       console.log('🎫 Loading tickets...');
@@ -51,8 +66,8 @@ export const MyTicketsScreen: React.FC<MyTicketsScreenProps> = ({ navigation, ro
       await cnftTicketingService.initialize();
 
       // Get tickets and stats
-      const userTickets = await cnftTicketingService.getUserTickets(mockWalletAddress);
-      const ticketStats = await cnftTicketingService.getTicketStats(mockWalletAddress);
+      const userTickets = await cnftTicketingService.getUserTickets(wallet);
+      const ticketStats = await cnftTicketingService.getTicketStats(wallet);
 
       setTickets(userTickets);
       setStats(ticketStats);
@@ -67,7 +82,9 @@ export const MyTicketsScreen: React.FC<MyTicketsScreenProps> = ({ navigation, ro
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await loadTickets();
+    if (walletAddress) {
+      await loadTickets(walletAddress);
+    }
     setRefreshing(false);
   };
 
@@ -84,6 +101,11 @@ export const MyTicketsScreen: React.FC<MyTicketsScreenProps> = ({ navigation, ro
   };
 
   const handleTransferTicket = (ticket: TicketNFT) => {
+    if (!walletAddress) {
+      Alert.alert('Error', 'Wallet not connected');
+      return;
+    }
+
     console.log('🎫 Transfer ticket:', ticket.id);
     Alert.prompt(
       'Transfer Ticket',
@@ -96,12 +118,12 @@ export const MyTicketsScreen: React.FC<MyTicketsScreenProps> = ({ navigation, ro
             if (toWallet && toWallet.trim()) {
               const success = await cnftTicketingService.transferTicket(
                 ticket.id,
-                mockWalletAddress,
+                walletAddress,
                 toWallet.trim()
               );
               if (success) {
                 Alert.alert('Success', 'Ticket transferred successfully');
-                await loadTickets();
+                await loadTickets(walletAddress);
               } else {
                 Alert.alert('Error', 'Failed to transfer ticket');
               }
@@ -113,6 +135,11 @@ export const MyTicketsScreen: React.FC<MyTicketsScreenProps> = ({ navigation, ro
   };
 
   const handleResellTicket = (ticket: TicketNFT) => {
+    if (!walletAddress) {
+      Alert.alert('Error', 'Wallet not connected');
+      return;
+    }
+
     console.log('🎫 Resell ticket:', ticket.id);
     Alert.prompt(
       'List for Resale',
@@ -125,7 +152,7 @@ export const MyTicketsScreen: React.FC<MyTicketsScreenProps> = ({ navigation, ro
             if (price && !isNaN(parseFloat(price))) {
               const success = await cnftTicketingService.listTicketForResale(
                 ticket.id,
-                mockWalletAddress,
+                walletAddress,
                 parseFloat(price)
               );
               if (success) {
@@ -159,7 +186,7 @@ export const MyTicketsScreen: React.FC<MyTicketsScreenProps> = ({ navigation, ro
     );
   };
 
-  const renderStatCard = (icon: string, label: string, value: number) => (
+  const renderStatCard = (icon: string, label: string, value: number | string) => (
     <View style={[styles.statCard, { backgroundColor: colors.background.card }]}>
       <Text style={styles.statIcon}>{icon}</Text>
       <Text style={[styles.statValue, { color: colors.text.primary }]}>{value}</Text>

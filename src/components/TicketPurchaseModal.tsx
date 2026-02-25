@@ -4,7 +4,7 @@
  * cNFT ticket purchase flow for hackathon demo
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -19,6 +19,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, typography } from '../theme/colors';
 import { cnftTicketingService, TicketPurchaseRequest } from '../services/cnftTicketingService';
 import { KydLabsEvent } from '../services/kydlabsService';
+import { walletManagementService } from '../services/walletManagementService';
 
 interface TicketPurchaseModalProps {
   visible: boolean;
@@ -37,9 +38,39 @@ export const TicketPurchaseModal: React.FC<TicketPurchaseModalProps> = ({
   const [ticketType, setTicketType] = useState<'general' | 'vip' | 'premium'>('general');
   const [currency, setCurrency] = useState<'SOL' | 'BZY'>('SOL');
   const [loading, setLoading] = useState(false);
+  const [walletAddress, setWalletAddress] = useState<string | null>(null);
+  const [walletLoading, setWalletLoading] = useState(true);
 
-  // Mock wallet address (in real app, get from auth)
-  const mockWalletAddress = '7h5Ky7n3Z2x9Q4w1p6m8L9v3c5d1e7f9g2h4j5k6l';
+  // Get connected wallet on mount or when visible changes
+  useEffect(() => {
+    if (visible) {
+      loadConnectedWallet();
+    }
+  }, [visible]);
+
+  const loadConnectedWallet = async () => {
+    try {
+      setWalletLoading(true);
+      const primaryWallet = await walletManagementService.getPrimaryWallet();
+
+      if (primaryWallet) {
+        console.log(`✅ Using wallet: ${primaryWallet.address.substring(0, 8)}...`);
+        setWalletAddress(primaryWallet.address);
+      } else {
+        console.warn('⚠️ No connected wallet found');
+        // Fallback to demo wallet for hackathon
+        const demoWallet = '7h5Ky7n3Z2x9Q4w1p6m8L9v3c5d1e7f9g2h4j5k6l';
+        setWalletAddress(demoWallet);
+      }
+    } catch (error) {
+      console.error('Failed to load wallet:', error);
+      // Fallback to demo wallet
+      const demoWallet = '7h5Ky7n3Z2x9Q4w1p6m8L9v3c5d1e7f9g2h4j5k6l';
+      setWalletAddress(demoWallet);
+    } finally {
+      setWalletLoading(false);
+    }
+  };
 
   // Calculate pricing
   const getTicketPrice = () => {
@@ -57,7 +88,7 @@ export const TicketPurchaseModal: React.FC<TicketPurchaseModalProps> = ({
   const totalPrice = ticketPrice * quantity;
 
   const handlePurchase = async () => {
-    if (!event) return;
+    if (!event || !walletAddress) return;
 
     try {
       setLoading(true);
@@ -76,7 +107,7 @@ export const TicketPurchaseModal: React.FC<TicketPurchaseModalProps> = ({
         ticketType,
         price: ticketPrice,
         currency,
-        buyerWallet: mockWalletAddress,
+        buyerWallet: walletAddress,
       };
 
       // Process purchase
@@ -316,7 +347,7 @@ export const TicketPurchaseModal: React.FC<TicketPurchaseModalProps> = ({
           <TouchableOpacity
             style={[styles.cancelButton, { borderColor: colors.border.primary }]}
             onPress={onClose}
-            disabled={loading}
+            disabled={loading || walletLoading}
           >
             <Text style={[styles.cancelButtonText, { color: colors.text.primary }]}>
               Cancel
@@ -326,9 +357,9 @@ export const TicketPurchaseModal: React.FC<TicketPurchaseModalProps> = ({
           <TouchableOpacity
             style={[styles.purchaseButton, { backgroundColor: colors.brand.accent }]}
             onPress={handlePurchase}
-            disabled={loading}
+            disabled={loading || walletLoading || !walletAddress}
           >
-            {loading ? (
+            {loading || walletLoading ? (
               <ActivityIndicator size="small" color={colors.background.primary} />
             ) : (
               <>
