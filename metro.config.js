@@ -1,12 +1,13 @@
 const { getDefaultConfig } = require('expo/metro-config');
+const path = require('path');
 
 const config = getDefaultConfig(__dirname);
 
-// Fix for rpc-websockets and other Node.js packages that shouldn't be bundled for mobile
-config.resolver.blockList = [
-  // Prevent Node.js-only packages from being bundled
-  /node_modules\/rpc-websockets\/.*/,
-];
+// Create an alias to stub out rpc-websockets for mobile
+// This prevents the Node.js-only package from being bundled
+config.resolver.alias = {
+  'rpc-websockets': path.resolve(__dirname, './metro-stubs/rpc-websockets.js'),
+};
 
 // Fix for packages with conditional exports
 config.resolver.unstable_enablePackageExports = true;
