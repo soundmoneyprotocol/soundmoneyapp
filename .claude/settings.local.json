@@ -78,7 +78,8 @@
       "Bash(wc:*)",
       "WebFetch(domain:www.arweave.org)",
       "WebFetch(domain:developers.soundcloud.com)",
-      "Bash(git checkout:*)"
+      "Bash(git checkout:*)",
+      "WebFetch(domain:kydlabs.com)"
     ],
     "deny": [],
     "ask": []

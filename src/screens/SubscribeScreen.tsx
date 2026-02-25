@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, typography } from '../theme/colors';
 import { EarningsEnrollmentModal } from '../components/EarningsEnrollmentModal';
+import { KydLabsTicketingDisplay } from '../components/KydLabsTicketingDisplay';
 import { EnrollmentApplication } from '../services/earningsEnrollmentService';
 
 const { width } = Dimensions.get('window');
@@ -371,6 +372,8 @@ export const SubscribeScreen = () => {
           ))}
         </View>
 
+        {/* KydLabs Ticketing Events */}
+        <KydLabsTicketingDisplay limit={6} />
         {/* Onboarding Cards */}
         <View style={styles.onboardingSection}>
           <Text style={[styles.sectionTitle, { color: colors.text.primary }]}>
