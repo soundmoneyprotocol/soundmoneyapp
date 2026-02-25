@@ -1,5 +1,4 @@
 const { getDefaultConfig } = require('expo/metro-config');
-const { withNativeWind } = require('nativewind/metro');
 
 const config = getDefaultConfig(__dirname);
 
@@ -12,9 +11,6 @@ config.resolver.blockList = [
 // Fix for packages with conditional exports
 config.resolver.unstable_enablePackageExports = true;
 
-// Source extensions - don't try to bundle rpc-websockets
-config.resolver.sourceExts = ['ts', 'tsx', 'js', 'jsx', 'json', 'cjs'];
-
 // Optimize transformer options
 config.transformer.getTransformOptions = async () => ({
   transform: {
@@ -23,7 +19,4 @@ config.transformer.getTransformOptions = async () => ({
   },
 });
 
-// Apply NativeWind
-module.exports = withNativeWind(config, {
-  input: './src/global.css',
-});
+module.exports = config;
