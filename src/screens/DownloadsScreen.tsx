@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -12,6 +12,7 @@ import {
   Alert,
   Modal,
 } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, typography } from '../theme/colors';
@@ -58,6 +59,8 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
   const [downloadingTrackId, setDownloadingTrackId] = useState<string | null>(null);
   const [downloadProgress, setDownloadProgress] = useState(0);
   const [showDownloadModal, setShowDownloadModal] = useState(false);
+  const [selectedTrackForDownload, setSelectedTrackForDownload] = useState<DownloadedTrack | null>(null);
+  const [showSaveModal, setShowSaveModal] = useState(false);
 
   useEffect(() => {
     // Check if navigating from track purchase
@@ -66,6 +69,41 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
       // In production, fetch the new track from backend
     }
   }, [route?.params?.trackId]);
+
+  // Helper function to close all modals
+  const closeAllModals = useCallback(() => {
+    setShowDownloadModal(false);
+    setShowSaveModal(false);
+    setDownloadingTrackId(null);
+    setDownloadProgress(0);
+    setSelectedTrackForDownload(null);
+    console.log('🔒 Closed all modals');
+  }, []);
+
+  // Three-layer modal cleanup: beforeRemove (stack navigation)
+  useEffect(() => {
+    const unsubscribe = navigation?.addListener('beforeRemove', () => {
+      closeAllModals();
+    });
+    return unsubscribe;
+  }, [navigation, closeAllModals]);
+
+  // Three-layer modal cleanup: blur (tab navigation)
+  useFocusEffect(
+    useCallback(() => {
+      return () => {
+        // Component is losing focus (navigating away via tab or drawer)
+        closeAllModals();
+      };
+    }, [closeAllModals])
+  );
+
+  // Three-layer modal cleanup: component unmount
+  useEffect(() => {
+    return () => {
+      closeAllModals();
+    };
+  }, [closeAllModals]);
 
   const handlePlayTrack = async (track: DownloadedTrack) => {
     console.log('▶️ Playing track:', track.title);
@@ -164,9 +202,6 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
       );
     }
   };
-
-  const [selectedTrackForDownload, setSelectedTrackForDownload] = useState<DownloadedTrack | null>(null);
-  const [showSaveModal, setShowSaveModal] = useState(false);
 
   const handleDownloadPress = (track: DownloadedTrack) => {
     if (!track.isDownloadedToDevice) {
