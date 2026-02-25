@@ -446,3 +446,307 @@ For 0x Protocol specific questions:
 
 **Status**: ✅ Ready for integration testing
 **Last Updated**: February 25, 2026
+
+---
+
+# 🤖 AI-Powered Trading Recommendations
+
+## Overview
+
+In addition to the 0x Protocol integration, the artist coin trading platform includes intelligent AI-powered trading recommendations powered by Zerion market data. This provides users with:
+
+- Real-time sentiment analysis
+- Buy/sell pressure metrics
+- Volatility assessment
+- Optimal trade parameter suggestions
+- Trading signals with interpretations
+
+## Architecture
+
+```
+┌──────────────────────────────┐
+│   Artist Coin Trading Modal  │
+└──────────┬───────────────────┘
+           │
+           ↓
+┌──────────────────────────────┐
+│  AIRecommendationCard        │
+│  - Sentiment Display         │
+│  - Market Metrics            │
+│  - Trading Signals           │
+│  - Parameters                │
+└──────────┬───────────────────┘
+           │
+           ↓
+┌──────────────────────────────┐
+│  aiTradingService (Frontend) │
+└──────────┬───────────────────┘
+           │
+           ↓
+┌──────────────────────────────┐
+│  /api/ai-trading Routes      │
+│  - analyze                   │
+│  - trade-parameters          │
+│  - signals                   │
+│  - recommendation            │
+└──────────┬───────────────────┘
+           │
+           ↓
+┌──────────────────────────────┐
+│  aiTradingAdvisor Service    │
+│  - Market Analysis           │
+│  - Sentiment Calculation     │
+│  - Signal Generation         │
+└──────────┬───────────────────┘
+           │
+           ↓
+┌──────────────────────────────┐
+│  Zerion API                  │
+│  - Market Data               │
+│  - Token Analytics           │
+│  - Price History             │
+└──────────────────────────────┘
+```
+
+## API Endpoints
+
+### POST /api/ai-trading/analyze
+Analyze an artist coin with AI
+
+**Request:**
+```json
+{
+  "artistName": "Luna Chen",
+  "coinAddress": "0x...",
+  "symbol": "LUNA"
+}
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": {
+    "symbol": "LUNA",
+    "artistName": "Luna Chen",
+    "marketCap": 1000000,
+    "liquidity": 500000,
+    "volatility": 0.45,
+    "sentiment": "bullish",
+    "buyPressure": 65,
+    "sellPressure": 35,
+    "recommendation": {
+      "action": "buy",
+      "confidence": 0.75,
+      "reasoning": "LUNA shows bullish sentiment with strong trading volume...",
+      "targetPrice": 0.00012,
+      "riskLevel": "medium",
+      "suggestedAmount": "5000.00"
+    }
+  }
+}
+```
+
+### POST /api/ai-trading/trade-parameters
+Get optimal trade parameters
+
+**Request:**
+```json
+{
+  "artistSymbol": "LUNA",
+  "tradeType": "buy",
+  "userBalance": 1000,
+  "riskTolerance": "moderate"
+}
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": {
+    "recommendedPositionSize": "50.00",
+    "recommendedSlippage": 0.012,
+    "entryPrice": 0.0001,
+    "exitPrice": 0.00012,
+    "stopLoss": 0.000095,
+    "riskRewardRatio": 1.5
+  }
+}
+```
+
+### GET /api/ai-trading/signals/:coinAddress
+Get trading signals
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": {
+    "signals": [
+      {
+        "name": "Price Momentum",
+        "value": 75,
+        "interpretation": "Strong upward momentum"
+      },
+      {
+        "name": "Volume Trend",
+        "value": 82,
+        "interpretation": "Increasing trading volume"
+      },
+      {
+        "name": "Liquidity Health",
+        "value": 68,
+        "interpretation": "Good liquidity available"
+      },
+      {
+        "name": "Community Sentiment",
+        "value": 70,
+        "interpretation": "Growing community interest"
+      }
+    ],
+    "overallScore": 74
+  }
+}
+```
+
+### POST /api/ai-trading/recommendation
+Get comprehensive recommendation
+
+**Request:**
+```json
+{
+  "artistName": "Luna Chen",
+  "coinAddress": "0x...",
+  "symbol": "LUNA",
+  "userBalance": 1000,
+  "riskTolerance": "moderate"
+}
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "data": {
+    "analysis": { /* ... */ },
+    "parameters": { /* ... */ },
+    "signals": { /* ... */ },
+    "timestamp": "2026-02-25T12:00:00Z"
+  }
+}
+```
+
+## Features
+
+### Sentiment Analysis
+- **Bullish**: Strong buy pressure, increasing volume
+- **Neutral**: Mixed signals, balanced buy/sell pressure
+- **Bearish**: Strong sell pressure, declining volume
+
+### Market Metrics
+- **Volatility**: Price fluctuation indicator (0-100%)
+- **Buy/Sell Pressure**: Relative buying vs. selling power
+- **Liquidity**: Available trading liquidity
+- **Market Cap**: Total token value
+
+### Trading Signals
+- **Price Momentum**: Technical momentum analysis
+- **Volume Trend**: Trading activity trend
+- **Liquidity Health**: Ease of trading
+- **Community Sentiment**: Social/community interest
+
+### Trade Parameters
+- **Position Size**: Recommended trade amount based on risk tolerance
+- **Slippage Tolerance**: Recommended slippage protection
+- **Entry Price**: Suggested entry point
+- **Exit Price**: Profit target
+- **Stop Loss**: Risk protection level
+- **Risk/Reward Ratio**: Reward vs. risk ratio
+
+## UI Component: AIRecommendationCard
+
+Displays complete AI analysis with:
+- Sentiment badge with color coding
+- Market metrics grid
+- Trading signals with progress bars
+- Recommended parameters
+- Overall signal score
+- Risk disclaimers
+
+## Configuration
+
+Uses existing `ZERION_API_KEY` in `.env`:
+```bash
+ZERION_API_KEY=zk_4e7785a55fce4032aa00964406c1ebba
+```
+
+## Risk Management
+
+### Risk Levels
+- **Low**: Conservative entry, tight stop loss
+- **Medium**: Balanced approach
+- **High**: Aggressive entry, wider stop loss
+
+### Risk Tolerance
+- **Conservative**: 2% position size, 1% slippage
+- **Moderate**: 5% position size, 1.2% slippage
+- **Aggressive**: 10% position size, 1.5% slippage
+
+## Disclaimers
+
+⚠️ **Important**: AI recommendations are based on market analysis and historical data. They should NOT be considered financial advice. Always:
+- Do your own research
+- Consider your personal risk tolerance
+- Consult with a financial advisor if needed
+- Start with small positions
+- Never invest more than you can afford to lose
+
+## Integration with Trading Modal
+
+The `AIRecommendationCard` component can be added to the `ArtistCoinTradingModal`:
+
+```typescript
+const [recommendation, setRecommendation] = useState(null);
+const [signals, setSignals] = useState(null);
+
+useEffect(() => {
+  if (visible) {
+    aiTradingService.getComprehensiveRecommendation(
+      artistName,
+      artistCoinAddress,
+      artistCoinSymbol
+    ).then(data => {
+      setRecommendation(data);
+      setSignals(data.signals);
+    });
+  }
+}, [visible]);
+
+return (
+  <ScrollView>
+    <AIRecommendationCard
+      analysis={recommendation?.analysis}
+      parameters={recommendation?.parameters}
+      signals={signals}
+      loading={loading}
+    />
+    {/* Trading interface */}
+  </ScrollView>
+);
+```
+
+## Future Enhancements
+
+- [ ] Real-time sentiment tracking from social media
+- [ ] Historical performance tracking
+- [ ] Portfolio backtesting
+- [ ] Advanced technical analysis (MACD, RSI, Bollinger Bands)
+- [ ] Multi-timeframe analysis
+- [ ] Machine learning model improvements
+- [ ] A/B testing of recommendation accuracy
+
+---
+
+**AI Trading Features Complete ✅**
+**Date**: February 25, 2026
