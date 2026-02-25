@@ -38,6 +38,8 @@ import marketDataRoutes from './routes/marketData';
 import privyRoutes from './routes/privy';
 import zeroxRoutes from './routes/zerox';
 import aiTradingRoutes from './routes/aiTrading';
+import solanaActionsRoutes from './routes/solanaActions';
+import devnetBezyRoutes from './routes/devnetBezy';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -108,6 +110,10 @@ app.use('/api/market-data', marketDataRoutes);
 app.use('/api/zerox', zeroxRoutes);
 // AI Trading routes (powered by Zerion data + Claude analysis)
 app.use('/api/ai-trading', aiTradingRoutes);
+// Solana Actions/Blinks routes (no auth required - public shareable links)
+app.use('/api/solana-actions', solanaActionsRoutes);
+// BEZY Devnet routes (no auth required - public devnet testing endpoints)
+app.use('/api/devnet-bezy', devnetBezyRoutes);
 
 // Webhook routes (no auth required)
 app.use('/webhooks', webhookRoutes);
@@ -129,14 +135,16 @@ app.listen(PORT, () => {
   console.log(`
 🚀 SoundMoney Backend API Server Started
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-🌐 Server:     http://localhost:${PORT}
-📊 Health:     http://localhost:${PORT}/health
-🔗 API:        http://localhost:${PORT}/api
-🎵 OAuth:      http://localhost:${PORT}/api/oauth
-🪝 Webhooks:   http://localhost:${PORT}/webhooks
-🔐 Privy:      http://localhost:${PORT}/api/privy
-💱 0x Trading: http://localhost:${PORT}/api/zerox
-🤖 AI Trading: http://localhost:${PORT}/api/ai-trading
+🌐 Server:       http://localhost:${PORT}
+📊 Health:       http://localhost:${PORT}/health
+🔗 API:          http://localhost:${PORT}/api
+🎵 OAuth:        http://localhost:${PORT}/api/oauth
+🪝 Webhooks:     http://localhost:${PORT}/webhooks
+🔐 Privy:        http://localhost:${PORT}/api/privy
+💱 0x Trading:   http://localhost:${PORT}/api/zerox
+🤖 AI Trading:   http://localhost:${PORT}/api/ai-trading
+🔗 Blinks:       http://localhost:${PORT}/api/solana-actions
+🪙 Devnet BEZY:  http://localhost:${PORT}/api/devnet-bezy
 🏗️  Environment: ${process.env.NODE_ENV}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   `);
