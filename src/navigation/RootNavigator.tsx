@@ -2,6 +2,7 @@ import React, { useRef, useEffect } from 'react';
 import { NavigationContainer, NavigationContainerRef } from '@react-navigation/native';
 import { ActivityIndicator, View, StyleSheet } from 'react-native';
 import { AuthProvider, useAuth } from '../context/AuthContext';
+import { TapestryProfileProvider } from '../contexts/TapestryProfileContext';
 import { TorqueProvider } from '../contexts/TorqueContext';
 import { AppNavigator } from './AppNavigator';
 import { OnboardingNavigator } from './OnboardingNavigator';
@@ -100,16 +101,18 @@ export const RootNavigator: React.FC = () => {
 
   return (
     <AuthProvider>
-      <TorqueProvider config={torqueConfig}>
-        <NavigationContainer
-          ref={navigationRef}
-          onReady={() => {
-            console.log('✅ Navigation ready');
-          }}
-        >
-          <AppContent />
-        </NavigationContainer>
-      </TorqueProvider>
+      <TapestryProfileProvider>
+        <TorqueProvider config={torqueConfig}>
+          <NavigationContainer
+            ref={navigationRef}
+            onReady={() => {
+              console.log('✅ Navigation ready');
+            }}
+          >
+            <AppContent />
+          </NavigationContainer>
+        </TorqueProvider>
+      </TapestryProfileProvider>
     </AuthProvider>
   );
 };
@@ -119,6 +122,6 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: colors.background.primary,
+    backgroundColor: colors.background,
   },
 });
