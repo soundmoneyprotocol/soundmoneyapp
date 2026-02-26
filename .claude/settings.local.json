@@ -83,7 +83,9 @@
       "Bash(kill 61411:*)",
       "WebFetch(domain:docs.usetapestry.dev)",
       "WebFetch(domain:kydlabs.com)",
-      "WebFetch(domain:docs.0x.org)"
+      "WebFetch(domain:docs.0x.org)",
+      "Bash(cd /Users/casmirpatterson/soundmoneyapp/backend && npx tsx scripts/setupAndDeployBEZY.ts 2>&1)",
+      "Bash(npx tsx:*)"
     ],
     "deny": [],
     "ask": []

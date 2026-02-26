@@ -9,7 +9,11 @@
     "build": "tsc",
     "test": "jest",
     "lint": "eslint src/**/*.ts",
-    "stripe:listen": "stripe listen --forward-to localhost:8081/webhooks/stripe"
+    "stripe:listen": "stripe listen --forward-to localhost:8081/webhooks/stripe",
+    "generate-keypair": "tsx scripts/generateKeypair.ts",
+    "verify-bezy-setup": "tsx scripts/verifyBEZYSetup.ts",
+    "deploy-bezy:setup": "tsx scripts/setupAndDeployBEZY.ts",
+    "deploy-bezy": "tsx scripts/deployBEZY.ts"
   },
   "dependencies": {
     "@solana/spl-token": "^0.4.14",
