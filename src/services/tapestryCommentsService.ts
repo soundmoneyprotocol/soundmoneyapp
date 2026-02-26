@@ -132,6 +132,7 @@ class TapestryCommentsService {
   ): Promise<any> {
     try {
       const url = `${this.apiBaseUrl}${endpoint}${endpoint.includes('?') ? '&' : '?'}apiKey=${this.apiKey}`;
+      const urlDisplay = `${this.apiBaseUrl}${endpoint}?apiKey=[REDACTED]`;
 
       const defaultHeaders: HeadersInit = {
         'Content-Type': 'application/json',
@@ -150,10 +151,32 @@ class TapestryCommentsService {
       const response = await fetch(url, config);
 
       if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(
-          `Tapestry API Error ${response.status}: ${errorData.message || response.statusText}`
-        );
+        let errorMessage = `HTTP ${response.status}: ${response.statusText}`;
+        let errorBody = '';
+
+        try {
+          // Read response body once as text first
+          errorBody = await response.text();
+
+          // Try to parse as JSON
+          if (errorBody) {
+            try {
+              const errorData = JSON.parse(errorBody);
+              errorMessage = errorData.message || errorData.error || errorMessage;
+            } catch {
+              // If not JSON, use raw text
+              errorMessage = errorBody.substring(0, 200) || errorMessage;
+            }
+          }
+        } catch (readError) {
+          console.warn('Could not read error response body:', readError);
+        }
+
+        console.error(`❌ Tapestry API Error ${response.status}:`);
+        console.error(`   Endpoint: ${urlDisplay}`);
+        console.error(`   Message: ${errorMessage}`);
+
+        throw new Error(`Tapestry API Error ${response.status}: ${errorMessage}`);
       }
 
       const data = await response.json();
