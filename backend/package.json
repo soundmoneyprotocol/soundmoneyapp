@@ -13,9 +13,11 @@
     "generate-keypair": "tsx scripts/generateKeypair.ts",
     "verify-bezy-setup": "tsx scripts/verifyBEZYSetup.ts",
     "deploy-bezy:setup": "tsx scripts/setupAndDeployBEZY.ts",
-    "deploy-bezy": "tsx scripts/deployBEZY.ts"
+    "deploy-bezy": "tsx scripts/deployBEZY.ts",
+    "add-bezy-metadata": "tsx scripts/addBEZYMetadata.ts"
   },
   "dependencies": {
+    "@metaplex-foundation/mpl-token-metadata": "^3.0.0",
     "@solana/spl-token": "^0.4.14",
     "@solana/web3.js": "^1.98.4",
     "@supabase/supabase-js": "^2.89.0",
