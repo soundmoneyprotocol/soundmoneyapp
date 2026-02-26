@@ -7,14 +7,22 @@ const envPath = path.resolve(__dirname, '../.env');
 console.log('🔧 Loading .env from:', envPath);
 dotenv.config({ path: envPath });
 
+// Initialize Orbit Flare EARLY
+import { orbitFlareProvider } from './config/orbitFlareConfig';
+console.log('\n🌐 Initializing Orbit Flare Configuration...');
+orbitFlareProvider.testConnection().catch((error) => {
+  console.error('⚠️ Orbit Flare initialization warning:', error);
+});
+
 // Debug environment variables
-console.log('🔍 Environment Debug:');
+console.log('\n🔍 Environment Debug:');
 console.log('SUPABASE_URL:', process.env.SUPABASE_URL ? '✅ Set' : '❌ Missing');
 console.log('SUPABASE_SERVICE_KEY:', process.env.SUPABASE_SERVICE_KEY ? '✅ Set' : '❌ Missing');
 console.log('STRIPE_SECRET_KEY:', process.env.STRIPE_SECRET_KEY ? '✅ Set' : '❌ Missing');
 console.log('PRIVY_CONFIG:', process.env.APP_ID ? '✅ Set' : '❌ Missing');
 console.log('ZEROX_API_KEY:', process.env.ZEROX_API_KEY ? '✅ Set' : '⚠️ Missing');
 console.log('ZERION_API_KEY:', process.env.ZERION_API_KEY ? '✅ Set' : '⚠️ Missing');
+console.log('SOLANA_RPC_URL:', process.env.SOLANA_RPC_URL ? '✅ Set' : '❌ Missing');
 
 import express from 'express';
 import cors from 'cors';
@@ -39,6 +47,7 @@ import privyRoutes from './routes/privy';
 import zeroxRoutes from './routes/zerox';
 import aiTradingRoutes from './routes/aiTrading';
 import solanaActionsRoutes from './routes/solanaActions';
+import orbitFlareTestRoutes from './routes/orbitFlareTest';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -69,6 +78,7 @@ app.get('/health', (req, res) => {
     timestamp: new Date().toISOString(),
     version: '1.0.0',
     environment: process.env.NODE_ENV,
+    orbitFlare: orbitFlareProvider.getConfig(),
   });
 });
 
@@ -111,6 +121,8 @@ app.use('/api/zerox', zeroxRoutes);
 app.use('/api/ai-trading', aiTradingRoutes);
 // Solana Actions/Blinks routes (no auth required - public shareable links)
 app.use('/api/solana-actions', solanaActionsRoutes);
+// Orbit Flare connection test routes (no auth required - public status)
+app.use('/api/orbit-flare', orbitFlareTestRoutes);
 
 // Webhook routes (no auth required)
 app.use('/webhooks', webhookRoutes);
@@ -132,16 +144,17 @@ app.listen(PORT, () => {
   console.log(`
 🚀 SoundMoney Backend API Server Started
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-🌐 Server:     http://localhost:${PORT}
-📊 Health:     http://localhost:${PORT}/health
-🔗 API:        http://localhost:${PORT}/api
-🎵 OAuth:      http://localhost:${PORT}/api/oauth
-🪝 Webhooks:   http://localhost:${PORT}/webhooks
-🔐 Privy:      http://localhost:${PORT}/api/privy
-💱 0x Trading: http://localhost:${PORT}/api/zerox
-🤖 AI Trading: http://localhost:${PORT}/api/ai-trading
-🔗 Blinks:     http://localhost:${PORT}/api/solana-actions
-🏗️  Environment: ${process.env.NODE_ENV}
+🌐 Server:          http://localhost:${PORT}
+📊 Health:          http://localhost:${PORT}/health
+🔗 API:             http://localhost:${PORT}/api
+🎵 OAuth:           http://localhost:${PORT}/api/oauth
+🪝 Webhooks:        http://localhost:${PORT}/webhooks
+🔐 Privy:           http://localhost:${PORT}/api/privy
+💱 0x Trading:      http://localhost:${PORT}/api/zerox
+🤖 AI Trading:      http://localhost:${PORT}/api/ai-trading
+🔗 Blinks:          http://localhost:${PORT}/api/solana-actions
+🌐 Orbit Flare:     http://localhost:${PORT}/api/orbit-flare
+🏗️  Environment:     ${process.env.NODE_ENV}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   `);
 });
