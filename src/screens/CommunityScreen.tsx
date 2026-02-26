@@ -11,6 +11,7 @@ import {
   Alert,
   Modal,
   Dimensions,
+  ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, typography, borderRadius } from '../theme/colors';
@@ -24,7 +25,13 @@ import {
   ReactionType,
   User
 } from '../services/communityService';
+import { tapestryContentService, TapestryContent } from '../services/tapestryContentService';
 import { PostCreationModal } from '../components/PostCreationModal';
+
+interface ExtendedCommunityPost extends CommunityPost {
+  isTapestry?: boolean;
+  blockchain?: string;
+}
 
 interface CommunityScreenProps {
   navigation: any;
@@ -34,16 +41,19 @@ const { width } = Dimensions.get('window');
 
 export const CommunityScreen: React.FC<CommunityScreenProps> = ({ navigation }) => {
   const { user } = useAuth();
-  const [posts, setPosts] = useState<CommunityPost[]>([]);
+  const [posts, setPosts] = useState<ExtendedCommunityPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<PostCategory | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [showCreatePostModal, setShowCreatePostModal] = useState(false);
   const [expandedComments, setExpandedComments] = useState<Set<string>>(new Set());
+  const [creatingPost, setCreatingPost] = useState(false);
 
   const handleCreatePost = async (postData: Omit<CommunityPost, 'id' | 'user' | 'reactions' | 'comments' | 'comment_count' | 'engagement_score' | 'created_at'>) => {
     try {
+      setCreatingPost(true);
+
       const currentUser: User = {
         id: user?.id || 'current-user-id',
         display_name: user?.name || 'Anonymous User',
@@ -52,21 +62,81 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({ navigation }) 
         is_verified: false,
       };
 
-      const newPost = await communityService.createPost({
-        ...postData,
-        user: currentUser,
-      });
+      let createdPost: ExtendedCommunityPost | null = null;
 
-      if (newPost) {
+      // Try Tapestry first (blockchain-backed)
+      if (tapestryContentService.initialized()) {
+        try {
+          console.log('📝 Attempting to create post on Tapestry...');
+
+          const tapestryPost = await tapestryContentService.createContent({
+            profileId: user?.id || 'current-user',
+            content: postData.content,
+            contentType: 'TEXT',
+            blockchain: 'SOLANA',
+            execution: 'FAST_UNCONFIRMED',
+            customProperties: {
+              title: postData.title,
+              category: postData.category,
+              type: postData.type,
+              hashtags: postData.hashtags || [],
+              featured_artist: postData.featured_artist,
+            },
+          });
+
+          // Convert Tapestry response to CommunityPost format
+          createdPost = {
+            id: tapestryPost.id,
+            title: postData.title,
+            content: tapestryPost.content,
+            type: postData.type,
+            category: postData.category,
+            user: currentUser,
+            featured_artist: postData.featured_artist,
+            hashtags: postData.hashtags || [],
+            reactions: [],
+            comments: [],
+            comment_count: 0,
+            engagement_score: 0,
+            view_count: 0,
+            created_at: tapestryPost.createdAt,
+            isTapestry: true,
+            blockchain: tapestryPost.blockchain,
+          };
+
+          console.log('✨ Post created on Tapestry successfully');
+          Alert.alert('Success', '✨ Your post has been created on the blockchain!');
+        } catch (tapestryError) {
+          console.warn('⚠️ Tapestry creation failed, falling back to local storage:', tapestryError);
+        }
+      }
+
+      // Fallback to local storage if Tapestry failed or unavailable
+      if (!createdPost) {
+        console.log('📝 Creating post in local storage...');
+
+        createdPost = await communityService.createPost({
+          ...postData,
+          user: currentUser,
+        });
+
+        if (createdPost) {
+          console.log('📝 Post created locally');
+          Alert.alert('Success', '📝 Your post has been saved locally.');
+        }
+      }
+
+      if (createdPost) {
         setShowCreatePostModal(false);
         await loadPosts(); // Reload posts to show the new one
-        Alert.alert('Success', 'Your post has been created successfully!');
       } else {
         Alert.alert('Error', 'Failed to create post. Please try again.');
       }
     } catch (error) {
       console.error('Error creating post:', error);
       Alert.alert('Error', 'An unexpected error occurred. Please try again.');
+    } finally {
+      setCreatingPost(false);
     }
   };
 
@@ -77,8 +147,59 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({ navigation }) 
   const loadPosts = async () => {
     try {
       setLoading(true);
-      const fetchedPosts = await communityService.getPosts(20, selectedCategory || undefined);
-      setPosts(fetchedPosts);
+
+      // Load local posts
+      const localPosts = await communityService.getPosts(20, selectedCategory || undefined);
+
+      // Load blockchain posts
+      let blockchainPosts: TapestryContent[] = [];
+      if (tapestryContentService.initialized()) {
+        try {
+          const response = await tapestryContentService.getContentByProfile(
+            user?.id || 'current-user',
+            20,
+            0
+          );
+          blockchainPosts = response.contents;
+          console.log(`📝 Loaded ${blockchainPosts.length} blockchain posts`);
+        } catch (error) {
+          console.warn('Failed to load blockchain posts:', error);
+        }
+      }
+
+      // Combine posts (blockchain first, then local)
+      const combinedPosts: ExtendedCommunityPost[] = [
+        ...blockchainPosts.map(bp => ({
+          id: bp.id,
+          title: bp.customProperties?.title || 'Untitled Post',
+          content: bp.content,
+          type: bp.customProperties?.type || PostType.GENERAL_DISCUSSION,
+          category: bp.customProperties?.category || PostCategory.EMERGING_ARTISTS,
+          user: {
+            id: bp.profileId,
+            display_name: user?.name || 'User',
+            username: user?.email?.split('@')[0] || 'user',
+            avatar_url: undefined,
+            is_verified: false,
+          },
+          featured_artist: bp.customProperties?.featured_artist,
+          hashtags: bp.customProperties?.hashtags || [],
+          reactions: [],
+          comments: [],
+          comment_count: bp.engagement.comments,
+          engagement_score: bp.engagement.likes + bp.engagement.comments + bp.engagement.shares,
+          view_count: 0,
+          created_at: bp.createdAt,
+          isTapestry: true,
+          blockchain: bp.blockchain,
+        })),
+        ...localPosts.map(lp => ({
+          ...lp,
+          isTapestry: false,
+        })),
+      ];
+
+      setPosts(combinedPosts);
     } catch (error) {
       console.error('Failed to load posts:', error);
     } finally {
@@ -203,7 +324,7 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({ navigation }) 
     </View>
   );
 
-  const renderPost = (post: CommunityPost) => {
+  const renderPost = (post: ExtendedCommunityPost) => {
     const isExpanded = expandedComments.has(post.id);
 
     return (
@@ -227,6 +348,12 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({ navigation }) 
                 {post.user.is_artist && (
                   <View style={styles.artistBadge}>
                     <Text style={styles.artistBadgeText}>Artist</Text>
+                  </View>
+                )}
+                {post.isTapestry && (
+                  <View style={styles.blockchainBadge}>
+                    <Ionicons name="shield-checkmark" size={12} color={colors.success || '#4CAF50'} style={{ marginRight: 2 }} />
+                    <Text style={styles.blockchainBadgeText}>Blockchain</Text>
                   </View>
                 )}
               </View>
@@ -354,8 +481,13 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({ navigation }) 
         <TouchableOpacity
           style={styles.createPostButton}
           onPress={() => setShowCreatePostModal(true)}
+          disabled={creatingPost}
         >
-          <Ionicons name="add" size={24} color={colors.brand.accent} />
+          {creatingPost ? (
+            <ActivityIndicator size="small" color={colors.brand.accent} />
+          ) : (
+            <Ionicons name="add" size={24} color={colors.brand.accent} />
+          )}
         </TouchableOpacity>
       </View>
 
@@ -611,6 +743,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: spacing.xs,
+    flexWrap: 'wrap',
   },
   authorName: {
     ...typography.body,
@@ -624,10 +757,27 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: borderRadius.sm,
     marginLeft: spacing.sm,
+    marginBottom: spacing.xs,
   },
   artistBadgeText: {
     ...typography.caption,
     color: colors.background.primary,
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  blockchainBadge: {
+    backgroundColor: (colors.success || '#4CAF50') + '20',
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    borderRadius: borderRadius.sm,
+    marginLeft: spacing.sm,
+    marginBottom: spacing.xs,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  blockchainBadgeText: {
+    ...typography.caption,
+    color: colors.success || '#4CAF50',
     fontSize: 10,
     fontWeight: '600',
   },
@@ -886,5 +1036,4 @@ const styles = StyleSheet.create({
   addCommentButton: {
     padding: spacing.sm,
   },
-  // Modal-related styles removed since we're using PostCreationModal component
 });
