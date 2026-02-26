@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -12,6 +12,7 @@ import {
   Alert,
   Modal,
 } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, typography } from '../theme/colors';
@@ -69,47 +70,43 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
     }
   }, [route?.params?.trackId]);
 
-  // Cleanup modal state helper function
-  const closeAllModals = () => {
-    console.log('🔒 Closing all modals in DownloadsScreen');
+  // Helper function to close all modals
+  const closeAllModals = useCallback(() => {
     setShowDownloadModal(false);
     setShowSaveModal(false);
     setDownloadingTrackId(null);
     setDownloadProgress(0);
     setSelectedTrackForDownload(null);
-  };
-
-  // Cleanup on navigation away - use beforeRemove for tab/stack navigation
-  useEffect(() => {
-    const unsubscribe = navigation?.addListener?.('beforeRemove', () => {
-      console.log('📱 DownloadsScreen: beforeRemove triggered - closing modals');
-      closeAllModals();
-    });
-
-    return () => {
-      unsubscribe?.();
-    };
-  }, [navigation]);
-
-  // Also cleanup when screen loses focus (for bottom tab navigation)
-  useEffect(() => {
-    const unsubscribe = navigation?.addListener?.('blur', () => {
-      console.log('📱 DownloadsScreen: blur triggered - closing modals');
-      closeAllModals();
-    });
-
-    return () => {
-      unsubscribe?.();
-    };
-  }, [navigation]);
-
-  // Cleanup on component unmount
-  useEffect(() => {
-    return () => {
-      console.log('📱 DownloadsScreen: unmounting - closing modals');
-      closeAllModals();
-    };
+    console.log('🔒 Closed all modals');
   }, []);
+
+  // Three-layer modal cleanup: beforeRemove (stack navigation)
+  useEffect(() => {
+    const unsubscribe = navigation?.addListener('beforeRemove', () => {
+      closeAllModals();
+    });
+    return unsubscribe;
+  }, [navigation, closeAllModals]);
+
+  // Three-layer modal cleanup: blur (tab navigation) + initial focus close
+  useFocusEffect(
+    useCallback(() => {
+      // Close modals when component first gains focus (e.g., on app load or tab switch)
+      closeAllModals();
+
+      return () => {
+        // Component is losing focus (navigating away via tab or drawer)
+        closeAllModals();
+      };
+    }, [closeAllModals])
+  );
+
+  // Three-layer modal cleanup: component unmount
+  useEffect(() => {
+    return () => {
+      closeAllModals();
+    };
+  }, [closeAllModals]);
 
   const handlePlayTrack = async (track: DownloadedTrack) => {
     console.log('▶️ Playing track:', track.title);
@@ -186,7 +183,9 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
 
       // Wait a moment before closing modal
       await new Promise(resolve => setTimeout(resolve, 500));
-      closeAllModals();
+      setShowDownloadModal(false);
+      setDownloadingTrackId(null);
+      setDownloadProgress(0);
 
       Alert.alert(
         '✅ Download Complete!',
@@ -195,7 +194,9 @@ export const DownloadsScreen: React.FC<DownloadsScreenProps> = ({
       );
     } catch (error) {
       console.error('❌ Download failed:', error);
-      closeAllModals();
+      setShowDownloadModal(false);
+      setDownloadingTrackId(null);
+      setDownloadProgress(0);
 
       Alert.alert(
         'Download Failed',
@@ -510,7 +511,6 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
-    padding: spacing.lg,
   },
   emptyContainer: {
     flex: 1,
@@ -526,63 +526,65 @@ const styles = StyleSheet.create({
     ...typography.h2,
     fontWeight: '700',
     color: colors.text.primary,
-    marginBottom: spacing.md,
+    marginBottom: spacing.sm,
     textAlign: 'center',
   },
   emptyDescription: {
     ...typography.body,
     color: colors.text.secondary,
-    marginBottom: spacing.xl,
     textAlign: 'center',
-    lineHeight: 1.5,
+    marginBottom: spacing.xl,
   },
   browseButton: {
     backgroundColor: colors.brand.accent,
+    paddingHorizontal: spacing.xl,
     paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
-    borderRadius: 8,
+    borderRadius: 12,
   },
   browseButtonText: {
-    ...typography.button,
-    color: colors.background.primary,
+    ...typography.body,
     fontWeight: '600',
+    color: colors.background.primary,
   },
   statsContainer: {
     flexDirection: 'row',
     gap: spacing.md,
-    marginBottom: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.lg,
   },
   statCard: {
     flex: 1,
+    alignItems: 'center',
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md,
     backgroundColor: colors.background.card,
     borderRadius: 12,
-    padding: spacing.md,
-    alignItems: 'center',
     borderWidth: 1,
     borderColor: colors.border.primary,
   },
   statIcon: {
     fontSize: 24,
-    marginBottom: spacing.sm,
+    marginBottom: spacing.xs,
   },
   statValue: {
-    ...typography.h3,
+    ...typography.body,
     fontWeight: '700',
-    color: colors.text.primary,
+    color: colors.brand.accent,
+    marginBottom: spacing.xs,
   },
   statLabel: {
     ...typography.small,
     color: colors.text.secondary,
-    marginTop: spacing.xs,
   },
   downloadsSection: {
-    marginBottom: spacing.lg,
+    flex: 1,
+    paddingHorizontal: spacing.lg,
   },
   sectionTitle: {
-    ...typography.h3,
+    ...typography.body,
     fontWeight: '700',
     color: colors.text.primary,
-    marginBottom: spacing.sm,
+    marginBottom: spacing.xs,
   },
   sectionSubtitle: {
     ...typography.small,
@@ -591,40 +593,44 @@ const styles = StyleSheet.create({
   },
   downloadsList: {
     gap: spacing.md,
+    paddingBottom: spacing.lg,
   },
   downloadItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
     backgroundColor: colors.background.card,
     borderRadius: 12,
-    padding: spacing.md,
     borderWidth: 1,
     borderColor: colors.border.primary,
+    overflow: 'hidden',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingRight: spacing.md,
   },
   trackContent: {
     flex: 1,
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
+    padding: spacing.md,
+    gap: spacing.md,
   },
   trackIcon: {
-    width: 48,
-    height: 48,
+    width: 50,
+    height: 50,
     borderRadius: 8,
-    backgroundColor: colors.brand.accent,
-    justifyContent: 'center',
+    backgroundColor: colors.brand.accent + '20',
     alignItems: 'center',
-    marginRight: spacing.md,
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   trackIconEmoji: {
     fontSize: 24,
   },
   trackInfoContainer: {
     flex: 1,
+    minWidth: 0,
   },
   trackTitle: {
-    ...typography.button,
-    fontWeight: '600',
+    ...typography.body,
+    fontWeight: '700',
     color: colors.text.primary,
     marginBottom: spacing.xs,
   },
@@ -635,67 +641,68 @@ const styles = StyleSheet.create({
   },
   downloadDate: {
     ...typography.small,
-    color: colors.text.secondary,
-    fontSize: 11,
+    color: colors.brand.accent,
+    fontSize: 12,
   },
   downloadButton: {
-    padding: spacing.sm,
-    marginLeft: spacing.md,
+    padding: spacing.md,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   downloadedButton: {
-    opacity: 0.6,
+    opacity: 0.5,
   },
   infoCard: {
-    backgroundColor: colors.background.card,
-    borderRadius: 12,
-    padding: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border.primary,
     flexDirection: 'row',
     alignItems: 'flex-start',
+    padding: spacing.md,
+    backgroundColor: colors.brand.accent + '10',
+    borderRadius: 12,
+    marginHorizontal: spacing.lg,
     marginBottom: spacing.md,
+    gap: spacing.md,
   },
   creatorInfoCard: {
-    backgroundColor: colors.background.card,
-    borderRadius: 12,
-    padding: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border.primary,
     flexDirection: 'row',
     alignItems: 'flex-start',
-    marginBottom: spacing.xl,
+    padding: spacing.md,
+    backgroundColor: colors.brand.secondary + '10',
+    borderRadius: 12,
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.lg,
+    gap: spacing.md,
   },
   infoContent: {
     flex: 1,
-    marginLeft: spacing.md,
   },
   infoTitle: {
-    ...typography.button,
-    fontWeight: '600',
+    ...typography.body,
+    fontWeight: '700',
     color: colors.text.primary,
     marginBottom: spacing.xs,
   },
   infoText: {
     ...typography.small,
     color: colors.text.secondary,
-    lineHeight: 1.4,
   },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'flex-end',
+    justifyContent: 'center',
     alignItems: 'center',
+    padding: spacing.lg,
   },
   progressModalContent: {
-    backgroundColor: colors.background.primary,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: spacing.lg,
+    backgroundColor: colors.background.card,
+    borderRadius: 16,
+    padding: spacing.xl,
     width: '100%',
     alignItems: 'center',
   },
   progressTitle: {
-    ...typography.h2,
+    ...typography.h3,
     fontWeight: '700',
     color: colors.text.primary,
     marginBottom: spacing.sm,
@@ -709,7 +716,7 @@ const styles = StyleSheet.create({
   progressBarContainer: {
     width: '100%',
     height: 8,
-    backgroundColor: colors.background.card,
+    backgroundColor: colors.background.tertiary,
     borderRadius: 4,
     overflow: 'hidden',
     marginBottom: spacing.md,
@@ -717,11 +724,12 @@ const styles = StyleSheet.create({
   progressBar: {
     height: '100%',
     backgroundColor: colors.brand.accent,
+    borderRadius: 4,
   },
   progressText: {
-    ...typography.h3,
+    ...typography.body,
     fontWeight: '700',
-    color: colors.text.primary,
+    color: colors.brand.accent,
     marginBottom: spacing.lg,
   },
   progressSteps: {
@@ -735,27 +743,28 @@ const styles = StyleSheet.create({
   },
   progressStepText: {
     ...typography.body,
-    color: colors.text.primary,
-    fontWeight: '500',
+    color: colors.text.secondary,
   },
+  // Save Modal Styles
   saveModalContent: {
-    backgroundColor: colors.background.primary,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    maxHeight: '90%',
-    width: '100%',
+    backgroundColor: colors.background.card,
+    marginTop: 'auto',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    maxHeight: '75%',
+    overflow: 'hidden',
   },
   saveModalHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.lg,
     borderBottomWidth: 1,
     borderBottomColor: colors.border.primary,
   },
   saveModalTitle: {
-    ...typography.h2,
+    ...typography.h3,
     fontWeight: '700',
     color: colors.text.primary,
   },
@@ -763,45 +772,45 @@ const styles = StyleSheet.create({
     padding: spacing.sm,
   },
   saveModalBody: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.lg,
     alignItems: 'center',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.xl,
+    gap: spacing.lg,
   },
   saveModalIcon: {
-    fontSize: 64,
-    marginBottom: spacing.lg,
+    fontSize: 60,
+    marginBottom: spacing.md,
   },
   saveModalTrackTitle: {
     ...typography.h3,
     fontWeight: '700',
     color: colors.text.primary,
-    marginBottom: spacing.sm,
     textAlign: 'center',
   },
   saveModalArtist: {
     ...typography.body,
     color: colors.text.secondary,
-    marginBottom: spacing.lg,
     textAlign: 'center',
   },
   saveModalInfo: {
-    backgroundColor: colors.background.card,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    backgroundColor: colors.brand.accent + '10',
     borderRadius: 12,
     padding: spacing.md,
-    marginBottom: spacing.lg,
-    flexDirection: 'row',
     gap: spacing.md,
   },
   saveModalInfoText: {
-    flex: 1,
     ...typography.small,
     color: colors.text.secondary,
-    lineHeight: 1.4,
+    flex: 1,
   },
   saveModalDetails: {
     width: '100%',
-    gap: spacing.md,
-    marginBottom: spacing.lg,
+    backgroundColor: colors.background.tertiary,
+    borderRadius: 12,
+    padding: spacing.md,
+    gap: spacing.sm,
   },
   detailRow: {
     flexDirection: 'row',
@@ -810,7 +819,6 @@ const styles = StyleSheet.create({
   },
   detailLabel: {
     ...typography.small,
-    fontWeight: '600',
     color: colors.text.secondary,
   },
   detailValue: {
@@ -823,36 +831,36 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.lg,
-    borderTopWidth: 1,
-    borderTopColor: colors.border.primary,
   },
   cancelButton: {
     flex: 1,
-    backgroundColor: colors.background.card,
     paddingVertical: spacing.md,
-    borderRadius: 8,
-    alignItems: 'center',
-    borderWidth: 1,
+    paddingHorizontal: spacing.lg,
+    borderWidth: 2,
     borderColor: colors.border.primary,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cancelButtonText: {
-    ...typography.button,
-    color: colors.text.primary,
+    ...typography.body,
     fontWeight: '600',
+    color: colors.text.primary,
   },
   confirmButton: {
     flex: 1,
-    backgroundColor: colors.brand.accent,
-    paddingVertical: spacing.md,
-    borderRadius: 8,
-    alignItems: 'center',
     flexDirection: 'row',
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    backgroundColor: colors.brand.accent,
+    borderRadius: 12,
+    alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
   },
   confirmButtonText: {
-    ...typography.button,
-    color: colors.background.primary,
+    ...typography.body,
     fontWeight: '600',
+    color: colors.background.primary,
   },
 });

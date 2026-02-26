@@ -81,7 +81,9 @@
       "Bash(git checkout:*)",
       "WebFetch(domain:docs.torque.so)",
       "Bash(kill 61411:*)",
-      "WebFetch(domain:docs.usetapestry.dev)"
+      "WebFetch(domain:docs.usetapestry.dev)",
+      "WebFetch(domain:kydlabs.com)",
+      "WebFetch(domain:docs.0x.org)"
     ],
     "deny": [],
     "ask": []

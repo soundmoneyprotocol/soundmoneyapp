@@ -3,6 +3,7 @@ import { NavigationContainer, NavigationContainerRef } from '@react-navigation/n
 import { ActivityIndicator, View, StyleSheet } from 'react-native';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import { TapestryProfileProvider } from '../contexts/TapestryProfileContext';
+import { TorqueProvider } from '../contexts/TorqueContext';
 import { AppNavigator } from './AppNavigator';
 import { OnboardingNavigator } from './OnboardingNavigator';
 import { colors } from '../theme/colors';
@@ -91,17 +92,26 @@ export const RootNavigator: React.FC = () => {
     }
   }, []);
 
+  // Torque configuration
+  const torqueConfig = {
+    projectId: process.env.EXPO_PUBLIC_TORQUE_PROJECT_ID || 'soundmoney-default',
+    apiKey: process.env.EXPO_PUBLIC_TORQUE_API_KEY || 'default-api-key',
+    environment: 'mainnet' as const,
+  };
+
   return (
     <AuthProvider>
       <TapestryProfileProvider>
-        <NavigationContainer
-          ref={navigationRef}
-          onReady={() => {
-            console.log('✅ Navigation ready');
-          }}
-        >
-          <AppContent />
-        </NavigationContainer>
+        <TorqueProvider config={torqueConfig}>
+          <NavigationContainer
+            ref={navigationRef}
+            onReady={() => {
+              console.log('✅ Navigation ready');
+            }}
+          >
+            <AppContent />
+          </NavigationContainer>
+        </TorqueProvider>
       </TapestryProfileProvider>
     </AuthProvider>
   );
@@ -112,6 +122,6 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: colors.background.primary,
+    backgroundColor: colors.background,
   },
 });
