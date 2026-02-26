@@ -144,6 +144,7 @@ class TapestryContentService {
       this.isInitialized = true;
       console.log('✅ Tapestry Content Service initialized');
       console.log(`   Namespace: ${this.namespace}`);
+      console.log(`   API Base: ${this.apiBaseUrl}`);
     } catch (error) {
       console.error('❌ Failed to initialize Tapestry Content:', error);
       throw error;
@@ -166,6 +167,7 @@ class TapestryContentService {
   ): Promise<any> {
     try {
       const url = `${this.apiBaseUrl}${endpoint}${endpoint.includes('?') ? '&' : '?'}apiKey=${this.apiKey}`;
+      const urlDisplay = `${this.apiBaseUrl}${endpoint}?apiKey=[REDACTED]`;
 
       const defaultHeaders: HeadersInit = {
         'Content-Type': 'application/json',
@@ -179,14 +181,29 @@ class TapestryContentService {
         },
       };
 
-      console.log(`📡 Tapestry API: ${config.method || 'GET'} ${endpoint}`);
+      console.log(`📡 Tapestry API: ${config.method || 'GET'} ${urlDisplay}`);
 
       const response = await fetch(url, config);
 
       if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
+        let errorData: any = {};
+        let errorBody = '';
+
+        try {
+          errorData = await response.json();
+          errorBody = JSON.stringify(errorData);
+        } catch (e) {
+          errorBody = await response.text();
+        }
+
+        const errorMessage = errorData.message || errorData.error || response.statusText || 'Unknown error';
+        console.error(`❌ Tapestry API Error ${response.status}:`);
+        console.error(`   Endpoint: ${urlDisplay}`);
+        console.error(`   Message: ${errorMessage}`);
+        console.error(`   Body: ${errorBody}`);
+
         throw new Error(
-          `Tapestry API Error ${response.status}: ${errorData.message || response.statusText}`
+          `Tapestry API Error ${response.status}: ${errorMessage}`
         );
       }
 
@@ -292,6 +309,8 @@ class TapestryContentService {
       if (!profileId) {
         throw new Error('Profile ID is required');
       }
+
+      console.log(`📝 Fetching content for profile: ${profileId} (limit: ${limit}, offset: ${offset})`);
 
       const endpoint = `/contents/profile/${profileId}?limit=${limit}&offset=${offset}`;
 
