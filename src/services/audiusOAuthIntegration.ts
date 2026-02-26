@@ -170,11 +170,32 @@ class AudiusOAuthIntegrationService {
 
       if (existingUser) {
         console.log('✅ Found existing Audius user in Supabase');
-        // For existing users, try to get current session from Supabase
-        const { data: { session } } = await supabase.auth.getSession();
-        if (session) {
-          console.log('✅ Session found for existing user, token length:', session.access_token?.length || 0);
+        // For existing users, try to get stored password and sign in
+        const storedPassword = await SecureStore.getItemAsync(`audius_password_${existingUser.user_id}`);
+        if (storedPassword) {
+          console.log('🔑 Signing in existing user with stored credentials...');
+          const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
+            email: email,
+            password: storedPassword,
+          });
+          if (!signInError && signInData.session) {
+            console.log('✅ Session established for existing user, token length:', signInData.session.access_token?.length || 0);
+            return {
+              user: {
+                id: existingUser.user_id,
+                email: existingUser.email || email,
+                name: existingUser.name,
+                avatar: existingUser.avatar_url,
+                provider: 'audius',
+                createdAt: existingUser.created_at,
+                token: signInData.session.access_token,
+              },
+              session: signInData.session,
+            };
+          }
         }
+        // Fallback: return user without token if sign-in fails
+        console.log('⚠️ Could not establish session for existing user, returning without token');
         return {
           user: {
             id: existingUser.user_id,
@@ -183,9 +204,7 @@ class AudiusOAuthIntegrationService {
             avatar: existingUser.avatar_url,
             provider: 'audius',
             createdAt: existingUser.created_at,
-            token: session?.access_token,
           },
-          session,
         };
       }
 
@@ -281,6 +300,14 @@ class AudiusOAuthIntegrationService {
       }
 
       console.log('✅ Audius user account created in Supabase');
+
+      // Store password securely for future logins
+      try {
+        await SecureStore.setItemAsync(`audius_password_${authData.user.id}`, password);
+        console.log('💾 Password stored securely for future logins');
+      } catch (error) {
+        console.warn('⚠️ Failed to store password:', error);
+      }
 
       // Now sign in with the created credentials to establish a session
       console.log('🔑 Establishing Supabase session for new Audius user...');
@@ -456,6 +483,8 @@ class AudiusOAuthIntegrationService {
       }
 
       await SecureStore.deleteItemAsync(`audius_profile_sync_${userId}`);
+      // Also delete stored password
+      await SecureStore.deleteItemAsync(`audius_password_${userId}`).catch(() => {});
       await audiusAuthService.logout();
 
       console.log('✅ Audius account unlinked');
