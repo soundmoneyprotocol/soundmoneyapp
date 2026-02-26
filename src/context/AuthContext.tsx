@@ -333,19 +333,28 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         }
 
         if (oauthResult.user) {
-          const { data: { session } } = await supabase.auth.getSession();
+          // Use session from OAuth result if available
+          let sessionToStore = oauthResult.session;
 
-          if (session) {
+          // If no session from OAuth, try to get current session
+          if (!sessionToStore) {
+            const { data: { session } } = await supabase.auth.getSession();
+            sessionToStore = session;
+          }
+
+          if (sessionToStore) {
             await sessionManagementService.storeSession(
-              session.access_token,
-              session.refresh_token || '',
+              sessionToStore.access_token,
+              sessionToStore.refresh_token || '',
               oauthResult.user.id,
               oauthResult.user.email,
-              session.expires_in || 3600
+              sessionToStore.expires_in || 3600
             );
-            // Attach session token to user object before setting
-            oauthResult.user.token = session.access_token;
-            console.log('🔑 Audius OAuth: Token attached to user, length:', session.access_token?.length || 0);
+            // Attach token to user object if not already present
+            if (!oauthResult.user.token) {
+              oauthResult.user.token = sessionToStore.access_token;
+            }
+            console.log('🔑 Audius OAuth: Token attached to user, length:', sessionToStore.access_token?.length || 0);
           }
 
           setUser(oauthResult.user);
@@ -386,19 +395,27 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         }
 
         if (oauthResult.user) {
-          const { data: { session } } = await supabase.auth.getSession();
+          // Use session from OAuth result if available, or get current session
+          let sessionToStore = oauthResult.session;
 
-          if (session) {
+          if (!sessionToStore) {
+            const { data: { session } } = await supabase.auth.getSession();
+            sessionToStore = session;
+          }
+
+          if (sessionToStore) {
             await sessionManagementService.storeSession(
-              session.access_token,
-              session.refresh_token || '',
+              sessionToStore.access_token,
+              sessionToStore.refresh_token || '',
               oauthResult.user.id,
               oauthResult.user.email,
-              session.expires_in || 3600
+              sessionToStore.expires_in || 3600
             );
-            // Attach session token to user object before setting
-            oauthResult.user.token = session.access_token;
-            console.log('🔑 Spotify OAuth: Token attached to user, length:', session.access_token?.length || 0);
+            // Attach token to user object if not already present
+            if (!oauthResult.user.token) {
+              oauthResult.user.token = sessionToStore.access_token;
+            }
+            console.log('🔑 Spotify OAuth: Token attached to user, length:', sessionToStore.access_token?.length || 0);
           }
 
           setUser(oauthResult.user);
