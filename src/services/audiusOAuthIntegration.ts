@@ -170,6 +170,11 @@ class AudiusOAuthIntegrationService {
 
       if (existingUser) {
         console.log('✅ Found existing Audius user in Supabase');
+        // For existing users, try to get current session from Supabase
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session) {
+          console.log('✅ Session found for existing user, token length:', session.access_token?.length || 0);
+        }
         return {
           user: {
             id: existingUser.user_id,
@@ -178,7 +183,9 @@ class AudiusOAuthIntegrationService {
             avatar: existingUser.avatar_url,
             provider: 'audius',
             createdAt: existingUser.created_at,
+            token: session?.access_token,
           },
+          session,
         };
       }
 
@@ -210,6 +217,8 @@ class AudiusOAuthIntegrationService {
           return null;
         }
 
+        // Get current session for linked user
+        const { data: { session } } = await supabase.auth.getSession();
         return {
           user: {
             id: currentUser.id,
@@ -218,7 +227,9 @@ class AudiusOAuthIntegrationService {
             avatar: audiusUser.profileImageUrl,
             provider: 'audius',
             createdAt: currentUser.created_at,
+            token: session?.access_token,
           },
+          session,
         };
       }
 
