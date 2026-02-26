@@ -73,6 +73,17 @@ export function usePlaylistGovernance() {
 
   const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL || 'http://localhost:3001';
 
+  // Debug logging
+  useEffect(() => {
+    console.log('🏛️ Governance Hook Initialized:', {
+      API_BASE_URL,
+      hasUser: !!user,
+      userId: user?.id,
+      hasToken: !!user?.token,
+      tokenLength: user?.token?.length || 0,
+    });
+  }, [API_BASE_URL, user]);
+
   // ============================================
   // Governance Proposals
   // ============================================
@@ -92,7 +103,10 @@ export function usePlaylistGovernance() {
         setLoading(true);
         setError(null);
 
-        const response = await fetch(`${API_BASE_URL}/api/playlists/governance/create-proposal`, {
+        const url = `${API_BASE_URL}/api/playlists/governance/create-proposal`;
+        console.log('📤 Creating proposal:', { url, config, token: user?.token?.substring(0, 20) + '...' });
+
+        const response = await fetch(url, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -101,22 +115,27 @@ export function usePlaylistGovernance() {
           body: JSON.stringify(config),
         });
 
+        console.log('📥 Response:', { status: response.status, ok: response.ok });
+
         if (!response.ok) {
           const errorData = await response.json().catch(() => ({}));
-          throw new Error(errorData.error || 'Failed to create proposal');
+          console.error('❌ Create proposal error:', errorData);
+          throw new Error(errorData.error || `HTTP ${response.status}: Failed to create proposal`);
         }
 
         const data = await response.json();
+        console.log('✅ Proposal created:', data);
         return data.data.proposal;
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Unknown error';
+        console.error('❌ Create proposal exception:', message);
         setError(message);
         throw err;
       } finally {
         setLoading(false);
       }
     },
-    [user?.token, API_BASE_URL]
+    [user?.token, API_BASE_URL, user?.id]
   );
 
   const fetchProposals = useCallback(
@@ -132,32 +151,49 @@ export function usePlaylistGovernance() {
         if (filters?.state) query.append('state', filters.state);
         if (filters?.limit) query.append('limit', filters.limit.toString());
 
-        const response = await fetch(
-          `${API_BASE_URL}/api/playlists/governance/proposals?${query}`,
-          {
-            headers: {
-              Authorization: `Bearer ${user?.token}`,
-            },
-          }
-        );
+        const url = `${API_BASE_URL}/api/playlists/governance/proposals?${query}`;
+        console.log('📤 Fetching proposals:', {
+          url,
+          token: user?.token ? user.token.substring(0, 20) + '...' : 'NO TOKEN',
+          userId: user?.id,
+        });
+
+        const response = await fetch(url, {
+          method: 'GET',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${user?.token}`,
+          },
+        });
+
+        console.log('📥 Fetch response:', { status: response.status, ok: response.ok });
 
         if (!response.ok) {
-          const errorData = await response.json().catch(() => ({}));
-          throw new Error(errorData.error || 'Failed to fetch proposals');
+          const errorText = await response.text();
+          console.error('❌ HTTP Error:', { status: response.status, body: errorText.substring(0, 200) });
+          let errorData;
+          try {
+            errorData = JSON.parse(errorText);
+          } catch {
+            errorData = { error: errorText };
+          }
+          throw new Error(errorData.error?.message || errorData.error || `HTTP ${response.status}: Failed to fetch proposals`);
         }
 
         const data = await response.json();
+        console.log('✅ Proposals fetched:', { count: data.data?.proposals?.length || 0 });
         setProposals(data.data.proposals);
         return data.data.proposals;
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Unknown error';
+        console.error('❌ Fetch proposals exception:', message);
         setError(message);
         throw err;
       } finally {
         setLoading(false);
       }
     },
-    [user?.token, API_BASE_URL]
+    [user?.token, API_BASE_URL, user?.id]
   );
 
   const getProposalDetail = useCallback(
@@ -166,18 +202,18 @@ export function usePlaylistGovernance() {
         setLoading(true);
         setError(null);
 
-        const response = await fetch(
-          `${API_BASE_URL}/api/playlists/governance/${proposalId}`,
-          {
-            headers: {
-              Authorization: `Bearer ${user?.token}`,
-            },
-          }
-        );
+        const url = `${API_BASE_URL}/api/playlists/governance/${proposalId}`;
+        console.log('📤 Getting proposal detail:', { url });
+
+        const response = await fetch(url, {
+          headers: {
+            Authorization: `Bearer ${user?.token}`,
+          },
+        });
 
         if (!response.ok) {
           const errorData = await response.json().catch(() => ({}));
-          throw new Error(errorData.error || 'Failed to fetch proposal');
+          throw new Error(errorData.error || `HTTP ${response.status}: Failed to fetch proposal`);
         }
 
         const data = await response.json();
@@ -203,24 +239,25 @@ export function usePlaylistGovernance() {
         setLoading(true);
         setError(null);
 
-        const response = await fetch(
-          `${API_BASE_URL}/api/playlists/governance/${proposalId}/vote`,
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${user?.token}`,
-            },
-            body: JSON.stringify({ choice }),
-          }
-        );
+        const url = `${API_BASE_URL}/api/playlists/governance/${proposalId}/vote`;
+        console.log('📤 Submitting vote:', { url, choice });
+
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${user?.token}`,
+          },
+          body: JSON.stringify({ choice }),
+        });
 
         if (!response.ok) {
           const errorData = await response.json().catch(() => ({}));
-          throw new Error(errorData.error || 'Failed to submit vote');
+          throw new Error(errorData.error || `HTTP ${response.status}: Failed to submit vote`);
         }
 
         const data = await response.json();
+        console.log('✅ Vote submitted');
         return data.data.vote;
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Unknown error';
@@ -236,14 +273,12 @@ export function usePlaylistGovernance() {
   const getProposalStats = useCallback(
     async (proposalId: string) => {
       try {
-        const response = await fetch(
-          `${API_BASE_URL}/api/playlists/governance/${proposalId}/stats`,
-          {
-            headers: {
-              Authorization: `Bearer ${user?.token}`,
-            },
-          }
-        );
+        const url = `${API_BASE_URL}/api/playlists/governance/${proposalId}/stats`;
+        const response = await fetch(url, {
+          headers: {
+            Authorization: `Bearer ${user?.token}`,
+          },
+        });
 
         if (!response.ok) {
           const errorData = await response.json().catch(() => ({}));
