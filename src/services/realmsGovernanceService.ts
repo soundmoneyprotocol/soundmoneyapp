@@ -1,11 +1,11 @@
 /**
  * Realms Governance Service
  * High-level service for managing SPL Governance operations
- * Intelligently switches between Realms API and SDK with fallback support
+ * Uses governance-idl-sdk for direct on-chain queries
  */
 
-import { realmsAPIService, RealmDAO, RealmProposal, UserGovernanceInfo } from './realmsAPIService';
 import { realmsSDKService } from './realmsSDKService';
+import { realmsAPIService } from './realmsAPIService';
 
 export interface GovernanceDAO {
   realmPk: string;
@@ -17,7 +17,7 @@ export interface GovernanceDAO {
   votingProposalCount: number;
   logoUrl?: string;
   websiteUrl?: string;
-  source: 'api' | 'onchain';
+  source: 'api' | 'sdk' | 'onchain';
 }
 
 export interface GovernanceProposal {
@@ -37,7 +37,7 @@ export interface GovernanceProposal {
   };
   timeRemaining: number; // milliseconds
   isActive: boolean;
-  source: 'api' | 'onchain';
+  source: 'api' | 'sdk';
 }
 
 export interface UserGovernanceStats {
@@ -47,24 +47,54 @@ export interface UserGovernanceStats {
   proposalsVotedOn: number;
   delegatingTo?: string;
   delegatedTokens: number;
-  source: 'api' | 'onchain';
+  source: 'api' | 'sdk';
 }
 
 class RealmsGovernanceService {
   private useAPI = false;
+  private useSDK = false;
 
   /**
-   * Initialize with Realms API key
-   * If no API key provided, will fall back to on-chain queries
+   * Initialize with either API key or SDK
+   * Prefers SDK if RPC is available, falls back to API if key available
    */
-  initialize(apiKey?: string, apiBaseUrl?: string) {
-    if (apiKey) {
-      realmsAPIService.initialize(apiKey, apiBaseUrl);
-      this.useAPI = realmsAPIService.isReady();
-      console.log('🌐 Using Realms API for governance data');
-    } else {
-      console.log('⛓️ Using on-chain SDK for governance data (API not configured)');
+  initialize(options?: {
+    apiKey?: string;
+    apiBaseUrl?: string;
+    rpcUrl?: string;
+    governanceProgramId?: string;
+  }) {
+    // Try to initialize SDK with RPC
+    const rpcUrl = options?.rpcUrl || process.env.EXPO_PUBLIC_SOLANA_RPC;
+    if (rpcUrl && rpcUrl !== 'your_rpc_url_here') {
+      try {
+        realmsSDKService.initialize(rpcUrl, options?.governanceProgramId);
+        this.useSDK = realmsSDKService.isReady();
+        if (this.useSDK) {
+          console.log('🔗 Using Realms SDK (governance-idl-sdk) for on-chain queries');
+          return; // SDK is preferred
+        }
+      } catch (error) {
+        console.warn('⚠️ Failed to initialize SDK:', error);
+      }
     }
+
+    // Fall back to API if key available
+    const apiKey = options?.apiKey || process.env.EXPO_PUBLIC_REALMS_API_KEY;
+    if (apiKey && apiKey !== 'your_realms_api_key_here') {
+      try {
+        realmsAPIService.initialize(apiKey, options?.apiBaseUrl);
+        this.useAPI = realmsAPIService.isReady();
+        if (this.useAPI) {
+          console.log('🌐 Using Realms API for governance data');
+          return;
+        }
+      } catch (error) {
+        console.warn('⚠️ Failed to initialize API:', error);
+      }
+    }
+
+    console.log('ℹ️ No governance data source configured. Provide RPC URL or API key.');
   }
 
   /**
@@ -76,7 +106,18 @@ class RealmsGovernanceService {
     search?: string;
   }): Promise<GovernanceDAO[]> {
     try {
-      if (this.useAPI) {
+      if (this.useSDK) {
+        const realms = await realmsSDKService.getAllRealms();
+        return realms.map(realm => ({
+          realmPk: realm.address,
+          name: realm.name,
+          authority: realm.authority,
+          tokenMint: realm.tokenMintAddress,
+          communityToken: realm.communityTokenAddress,
+          votingProposalCount: realm.votingProposalCount,
+          source: 'sdk' as const,
+        }));
+      } else if (this.useAPI) {
         const result = await realmsAPIService.listDAOs(options);
         return result.daos.map(dao => ({
           realmPk: dao.realmPk,
@@ -91,8 +132,7 @@ class RealmsGovernanceService {
           source: 'api' as const,
         }));
       } else {
-        console.log('ℹ️ On-chain DAO queries not yet implemented');
-        return [];
+        throw new Error('No governance data source configured');
       }
     } catch (error) {
       console.error('❌ Failed to get DAOs:', error);
@@ -105,7 +145,18 @@ class RealmsGovernanceService {
    */
   async getDAO(realmPk: string): Promise<GovernanceDAO> {
     try {
-      if (this.useAPI) {
+      if (this.useSDK) {
+        const realm = await realmsSDKService.getRealm(realmPk);
+        return {
+          realmPk: realm.address,
+          name: realm.name,
+          authority: realm.authority,
+          tokenMint: realm.tokenMintAddress,
+          communityToken: realm.communityTokenAddress,
+          votingProposalCount: realm.votingProposalCount,
+          source: 'sdk' as const,
+        };
+      } else if (this.useAPI) {
         const result = await realmsAPIService.getDAO(realmPk);
         return {
           realmPk: result.dao.realmPk,
@@ -120,16 +171,7 @@ class RealmsGovernanceService {
           source: 'api' as const,
         };
       } else {
-        const realm = await realmsSDKService.getRealm(realmPk);
-        return {
-          realmPk: realm.address,
-          name: realm.name,
-          authority: realm.authority,
-          tokenMint: realm.tokenMintAddress,
-          communityToken: realm.communityTokenAddress,
-          votingProposalCount: realm.votingProposalCount,
-          source: 'onchain' as const,
-        };
+        throw new Error('No governance data source configured');
       }
     } catch (error) {
       console.error('❌ Failed to get DAO:', error);
@@ -151,28 +193,7 @@ class RealmsGovernanceService {
     try {
       const now = Date.now();
 
-      if (this.useAPI) {
-        const result = await realmsAPIService.getDAOProposals(realmPk, filters);
-        return result.proposals.map(proposal => ({
-          proposalPk: proposal.proposalPk,
-          realmPk: proposal.realmPk,
-          name: proposal.name,
-          description: proposal.description,
-          proposer: proposal.proposer,
-          state: proposal.state,
-          startTime: proposal.startTime * 1000, // Convert to ms
-          votingEndTime: proposal.votingEndTime * 1000,
-          voteStats: {
-            yes: proposal.voteData?.yesVotes || 0,
-            no: proposal.voteData?.noVotes || 0,
-            abstain: proposal.voteData?.abstainVotes || 0,
-            total: proposal.voteData?.totalVotes || 0,
-          },
-          timeRemaining: Math.max(0, (proposal.votingEndTime * 1000) - now),
-          isActive: proposal.state === 'Voting' || proposal.state === 'Draft',
-          source: 'api' as const,
-        }));
-      } else {
+      if (this.useSDK) {
         const governances = await realmsSDKService.getAllGovernances(realmPk);
         const allProposals: GovernanceProposal[] = [];
 
@@ -196,12 +217,35 @@ class RealmsGovernanceService {
               },
               timeRemaining: Math.max(0, (proposal.votingEndTime * 1000) - now),
               isActive: proposal.state === 'Voting',
-              source: 'onchain' as const,
+              source: 'sdk' as const,
             }))
           );
         }
 
         return allProposals;
+      } else if (this.useAPI) {
+        const result = await realmsAPIService.getDAOProposals(realmPk, filters);
+        return result.proposals.map(proposal => ({
+          proposalPk: proposal.proposalPk,
+          realmPk: proposal.realmPk,
+          name: proposal.name,
+          description: proposal.description,
+          proposer: proposal.proposer,
+          state: proposal.state,
+          startTime: proposal.startTime * 1000,
+          votingEndTime: proposal.votingEndTime * 1000,
+          voteStats: {
+            yes: proposal.voteData?.yesVotes || 0,
+            no: proposal.voteData?.noVotes || 0,
+            abstain: proposal.voteData?.abstainVotes || 0,
+            total: proposal.voteData?.totalVotes || 0,
+          },
+          timeRemaining: Math.max(0, (proposal.votingEndTime * 1000) - now),
+          isActive: proposal.state === 'Voting' || proposal.state === 'Draft',
+          source: 'api' as const,
+        }));
+      } else {
+        throw new Error('No governance data source configured');
       }
     } catch (error) {
       console.error('❌ Failed to get proposals:', error);
@@ -212,10 +256,38 @@ class RealmsGovernanceService {
   /**
    * Get specific proposal details
    */
-  async getProposal(proposalPk: string, realmPk: string): Promise<GovernanceProposal | null> {
+  async getProposal(proposalPk: string, realmPk?: string): Promise<GovernanceProposal | null> {
     try {
-      const proposals = await this.getProposals(realmPk, { limit: 100 });
-      return proposals.find(p => p.proposalPk === proposalPk) || null;
+      if (this.useSDK) {
+        const proposal = await realmsSDKService.getProposalByPubkey(proposalPk);
+        if (!proposal) return null;
+
+        const now = Date.now();
+        return {
+          proposalPk: proposal.address,
+          realmPk: realmPk || proposal.governanceAddress,
+          name: proposal.name,
+          description: proposal.description,
+          proposer: proposal.proposer,
+          state: proposal.state,
+          startTime: proposal.startTime * 1000,
+          votingEndTime: proposal.votingEndTime * 1000,
+          voteStats: {
+            yes: proposal.voteCount.yes,
+            no: proposal.voteCount.no,
+            abstain: proposal.voteCount.abstain,
+            total: proposal.voteCount.yes + proposal.voteCount.no + proposal.voteCount.abstain,
+          },
+          timeRemaining: Math.max(0, (proposal.votingEndTime * 1000) - now),
+          isActive: proposal.state === 'Voting',
+          source: 'sdk' as const,
+        };
+      } else if (this.useAPI && realmPk) {
+        const proposals = await this.getProposals(realmPk, { limit: 100 });
+        return proposals.find(p => p.proposalPk === proposalPk) || null;
+      } else {
+        throw new Error('No governance data source configured');
+      }
     } catch (error) {
       console.error('❌ Failed to get proposal:', error);
       return null;
@@ -238,17 +310,18 @@ class RealmsGovernanceService {
           delegatedTokens: userInfo.delegatedTokens,
           source: 'api' as const,
         };
-      } else {
-        // For on-chain, we'd need a specific realm context
-        console.warn('⚠️ User stats require realm context for on-chain queries');
+      } else if (this.useSDK) {
+        console.warn('⚠️ User stats require realm context for SDK queries');
         return {
           walletAddress,
           votingPower: 0,
           proposalsCreated: 0,
           proposalsVotedOn: 0,
           delegatedTokens: 0,
-          source: 'onchain' as const,
+          source: 'sdk' as const,
         };
+      } else {
+        throw new Error('No governance data source configured');
       }
     } catch (error) {
       console.error('❌ Failed to get user stats:', error);
@@ -281,7 +354,7 @@ class RealmsGovernanceService {
           proposalsVotedOn: entry.proposalsVotedOn,
         }));
       } else {
-        console.log('ℹ️ On-chain leaderboard queries not yet implemented');
+        console.log('ℹ️ Leaderboard only available with API');
         return [];
       }
     } catch (error) {
@@ -295,15 +368,15 @@ class RealmsGovernanceService {
    */
   async castVote(
     proposalPk: string,
+    walletAddress: string,
     choice: 'yes' | 'no' | 'abstain',
-    weight: number
+    weight: number = 1
   ): Promise<{ transactionSignature: string }> {
     try {
-      if (this.useAPI) {
-        // API doesn't handle voting directly, use SDK
-        return await realmsSDKService.castVote(proposalPk, '', choice, weight);
+      if (this.useSDK) {
+        return await realmsSDKService.castVote(proposalPk, walletAddress, choice, weight);
       } else {
-        return await realmsSDKService.castVote(proposalPk, '', choice, weight);
+        throw new Error('Vote casting requires SDK (on-chain transactions)');
       }
     } catch (error) {
       console.error('❌ Failed to cast vote:', error);
@@ -312,10 +385,19 @@ class RealmsGovernanceService {
   }
 
   /**
-   * Get current data source (API or on-chain)
+   * Get current data source
    */
-  getDataSource(): 'api' | 'onchain' {
-    return this.useAPI ? 'api' : 'onchain';
+  getDataSource(): 'api' | 'sdk' | 'none' {
+    if (this.useSDK) return 'sdk';
+    if (this.useAPI) return 'api';
+    return 'none';
+  }
+
+  /**
+   * Check if SDK is configured
+   */
+  isSDKConfigured(): boolean {
+    return this.useSDK;
   }
 
   /**

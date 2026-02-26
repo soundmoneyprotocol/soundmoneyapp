@@ -95,20 +95,32 @@ export const RootNavigator: React.FC = () => {
 
   // Initialize Realms Governance Service on app start
   useEffect(() => {
-    const initializeRealms = () => {
+    const initializeRealmsGovernance = () => {
+      const rpcUrl = process.env.EXPO_PUBLIC_SOLANA_RPC;
       const apiKey = process.env.EXPO_PUBLIC_REALMS_API_KEY;
-      const baseUrl = process.env.EXPO_PUBLIC_REALMS_API_BASE_URL;
+      const governanceProgramId = process.env.EXPO_PUBLIC_REALMS_PROGRAM_ID;
 
-      if (apiKey && apiKey !== 'your_realms_api_key_here') {
-        realmsGovernanceService.initialize(apiKey, baseUrl);
-        console.log('🌐 Realms Governance Service initialized with API key');
+      console.log('🏛️ Initializing Realms Governance Service...');
+
+      realmsGovernanceService.initialize({
+        rpcUrl,
+        apiKey,
+        governanceProgramId,
+      });
+
+      const dataSource = realmsGovernanceService.getDataSource();
+      if (dataSource === 'sdk') {
+        console.log('🔗 ✅ Realms SDK active (governance-idl-sdk)');
+      } else if (dataSource === 'api') {
+        console.log('🌐 ✅ Realms API active');
       } else {
-        realmsGovernanceService.initialize();
-        console.log('⛓️ Realms Governance Service initialized (on-chain fallback)');
+        console.warn(
+          '⚠️ No Realms governance data source configured. Provide RPC URL or API key.'
+        );
       }
     };
 
-    initializeRealms();
+    initializeRealmsGovernance();
   }, []);
 
   // Torque configuration
