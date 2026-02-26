@@ -26,9 +26,12 @@ class SupabaseAuthService {
     try {
       const { data, error } = await supabase.auth.getSession();
       if (error || !data.session) {
+        console.log('🔑 getCurrentToken: No session available');
         return null;
       }
-      return data.session.access_token || null;
+      const token = data.session.access_token || null;
+      console.log('🔑 getCurrentToken: Token found, length:', token?.length || 0);
+      return token;
     } catch (error) {
       console.error('Error getting token:', error);
       return null;
@@ -207,6 +210,8 @@ class SupabaseAuthService {
         return { success: false, error: 'Failed to sign in' };
       }
 
+      console.log('✅ Sign in successful, token length:', data.session.access_token?.length || 0);
+
       // Store session
       await this.storeSession(data.session);
 
@@ -315,10 +320,14 @@ class SupabaseAuthService {
       }
 
       if (data.session && data.session.user) {
+        console.log('🔄 Restoring session, token length:', data.session.access_token?.length || 0);
+
         // Fetch full user profile
         const userProfile = await this.getUserProfile(data.session.user.id);
         // Add token from session
         userProfile.token = data.session.access_token;
+
+        console.log('✅ Session restored, user token:', userProfile.token ? 'YES' : 'NO');
 
         return {
           success: true,
@@ -327,6 +336,7 @@ class SupabaseAuthService {
         };
       }
 
+      console.log('❌ No active session found');
       return { success: false, error: 'No active session' };
     } catch (error) {
       console.error('Restore session error:', error);
@@ -365,6 +375,7 @@ class SupabaseAuthService {
   private async storeSession(session: any): Promise<void> {
     try {
       await SecureStore.setItemAsync('supabase_session', JSON.stringify(session));
+      console.log('💾 Session stored, token length:', session.access_token?.length || 0);
     } catch (error) {
       console.error('Failed to store session:', error);
     }
@@ -388,12 +399,25 @@ class SupabaseAuthService {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (event, session) => {
+      console.log('🔐 Auth state changed:', {
+        event,
+        hasSession: !!session,
+        hasUser: !!session?.user,
+        tokenLength: session?.access_token?.length || 0,
+      });
+
       if (session && session.user) {
         const userProfile = await this.getUserProfile(session.user.id);
         // Add token from session
         userProfile.token = session.access_token;
+        console.log('✅ Auth listener: User profile with token:', {
+          id: userProfile.id,
+          hasToken: !!userProfile.token,
+          tokenLength: userProfile.token?.length || 0,
+        });
         callback(userProfile);
       } else {
+        console.log('❌ Auth listener: No session, clearing user');
         callback(null);
       }
     });
