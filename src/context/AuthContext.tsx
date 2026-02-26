@@ -343,6 +343,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
               oauthResult.user.email,
               session.expires_in || 3600
             );
+            // Attach session token to user object before setting
+            oauthResult.user.token = session.access_token;
+            console.log('🔑 Audius OAuth: Token attached to user, length:', session.access_token?.length || 0);
           }
 
           setUser(oauthResult.user);
@@ -393,6 +396,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
               oauthResult.user.email,
               session.expires_in || 3600
             );
+            // Attach session token to user object before setting
+            oauthResult.user.token = session.access_token;
+            console.log('🔑 Spotify OAuth: Token attached to user, length:', session.access_token?.length || 0);
           }
 
           setUser(oauthResult.user);
@@ -419,6 +425,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         }
 
         if (oauthResult.user) {
+          const { data: { session } } = await supabase.auth.getSession();
+
+          // Create appUser with token from session
           const appUser: User = {
             id: oauthResult.user.id,
             email: oauthResult.user.email,
@@ -426,9 +435,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             avatar: oauthResult.user.user_metadata?.avatar_url,
             provider: 'soundmoney',
             createdAt: oauthResult.user.created_at,
+            token: session?.access_token,
           };
-
-          const { data: { session } } = await supabase.auth.getSession();
 
           if (session) {
             await sessionManagementService.storeSession(
@@ -438,6 +446,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
               appUser.email,
               session.expires_in || 3600
             );
+            console.log('🔑 SoundMoney OAuth: Token attached to user, length:', session.access_token?.length || 0);
           }
 
           setUser(appUser);
