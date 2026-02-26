@@ -31,6 +31,8 @@ import { FeedScreen } from '../screens/FeedScreen';
 import { PlaylistsScreen } from '../screens/PlaylistsScreen';
 import { DownloadsScreen } from '../screens/DownloadsScreen';
 import { PlayHistoryScreen } from '../screens/PlayHistoryScreen';
+import { PlaylistGovernanceScreen } from '../screens/PlaylistGovernanceScreen';
+import { CreatePlaylistProposalScreen } from '../screens/CreatePlaylistProposalScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createStackNavigator();
@@ -55,6 +57,8 @@ const AccountStack = () => {
       <Stack.Screen name="PlayHistory" component={PlayHistoryScreen} />
       <Stack.Screen name="DataMonetization" component={DataMonetizationScreen} />
       <Stack.Screen name="Leaderboard" component={LeaderboardScreen} />
+      <Stack.Screen name="PlaylistGovernance" component={PlaylistGovernanceScreen} />
+      <Stack.Screen name="CreatePlaylistProposal" component={CreatePlaylistProposalScreen} />
     </Stack.Navigator>
   );
 };

@@ -115,6 +115,18 @@ export const MoreScreen: React.FC<MoreScreenProps> = ({ navigation }) => {
       ],
     },
     {
+      title: 'Governance',
+      items: [
+        {
+          title: 'Playlist Governance',
+          subtitle: 'Vote on playlists with BEZY tokens',
+          emoji: '🏛️',
+          type: 'navigation',
+          action: () => navigation?.navigate('PlaylistGovernance'),
+        },
+      ],
+    },
+    {
       title: 'App Settings',
       items: [
         {

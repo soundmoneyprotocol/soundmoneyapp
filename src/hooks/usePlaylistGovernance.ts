@@ -84,6 +84,9 @@ export function usePlaylistGovernance() {
       tokenRequirements?: string[];
       votingPeriodHours?: number;
       payolaEnabled?: boolean;
+      minVoteThreshold?: number;
+      curatorOverride?: boolean;
+      autoRanking?: boolean;
     }) => {
       try {
         setLoading(true);
@@ -99,7 +102,8 @@ export function usePlaylistGovernance() {
         });
 
         if (!response.ok) {
-          throw new Error('Failed to create proposal');
+          const errorData = await response.json().catch(() => ({}));
+          throw new Error(errorData.error || 'Failed to create proposal');
         }
 
         const data = await response.json();
@@ -138,7 +142,8 @@ export function usePlaylistGovernance() {
         );
 
         if (!response.ok) {
-          throw new Error('Failed to fetch proposals');
+          const errorData = await response.json().catch(() => ({}));
+          throw new Error(errorData.error || 'Failed to fetch proposals');
         }
 
         const data = await response.json();
@@ -171,7 +176,8 @@ export function usePlaylistGovernance() {
         );
 
         if (!response.ok) {
-          throw new Error('Failed to fetch proposal');
+          const errorData = await response.json().catch(() => ({}));
+          throw new Error(errorData.error || 'Failed to fetch proposal');
         }
 
         const data = await response.json();
@@ -210,7 +216,8 @@ export function usePlaylistGovernance() {
         );
 
         if (!response.ok) {
-          throw new Error('Failed to submit vote');
+          const errorData = await response.json().catch(() => ({}));
+          throw new Error(errorData.error || 'Failed to submit vote');
         }
 
         const data = await response.json();
@@ -239,7 +246,8 @@ export function usePlaylistGovernance() {
         );
 
         if (!response.ok) {
-          throw new Error('Failed to fetch stats');
+          const errorData = await response.json().catch(() => ({}));
+          throw new Error(errorData.error || 'Failed to fetch stats');
         }
 
         const data = await response.json();
@@ -272,7 +280,8 @@ export function usePlaylistGovernance() {
         });
 
         if (!response.ok) {
-          throw new Error('Failed to initialize realm');
+          const errorData = await response.json().catch(() => ({}));
+          throw new Error(errorData.error || 'Failed to initialize realm');
         }
 
         const data = await response.json();
@@ -304,7 +313,8 @@ export function usePlaylistGovernance() {
         });
 
         if (!response.ok) {
-          throw new Error('Failed to create on-chain proposal');
+          const errorData = await response.json().catch(() => ({}));
+          throw new Error(errorData.error || 'Failed to create on-chain proposal');
         }
 
         const data = await response.json();
@@ -336,7 +346,8 @@ export function usePlaylistGovernance() {
         });
 
         if (!response.ok) {
-          throw new Error('Failed to submit on-chain vote');
+          const errorData = await response.json().catch(() => ({}));
+          throw new Error(errorData.error || 'Failed to submit on-chain vote');
         }
 
         const data = await response.json();
@@ -368,7 +379,8 @@ export function usePlaylistGovernance() {
         });
 
         if (!response.ok) {
-          throw new Error('Failed to execute proposal');
+          const errorData = await response.json().catch(() => ({}));
+          throw new Error(errorData.error || 'Failed to execute proposal');
         }
 
         const data = await response.json();
@@ -401,7 +413,8 @@ export function usePlaylistGovernance() {
         );
 
         if (!response.ok) {
-          throw new Error('Failed to fetch voting power');
+          const errorData = await response.json().catch(() => ({}));
+          throw new Error(errorData.error || 'Failed to fetch voting power');
         }
 
         const data = await response.json();
@@ -427,7 +440,8 @@ export function usePlaylistGovernance() {
         );
 
         if (!response.ok) {
-          throw new Error('Failed to fetch voting power');
+          const errorData = await response.json().catch(() => ({}));
+          throw new Error(errorData.error || 'Failed to fetch voting power');
         }
 
         const data = await response.json();
