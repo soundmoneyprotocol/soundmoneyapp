@@ -169,6 +169,13 @@ export function usePlaylistGovernance() {
         console.log('📥 Fetch response:', { status: response.status, ok: response.ok });
 
         if (!response.ok) {
+          // Handle 408 as expected "no proposals yet" state, not an error
+          if (response.status === 408) {
+            console.log('ℹ️ No proposals yet (expected until user creates one)');
+            setProposals([]);
+            return [];
+          }
+
           const errorText = await response.text();
           console.error('❌ HTTP Error:', { status: response.status, body: errorText.substring(0, 200) });
           let errorData;

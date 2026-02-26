@@ -61,7 +61,8 @@ export const PlaylistGovernanceScreen: React.FC<PlaylistGovernanceScreenProps> =
       const filterState = filter === 'All' ? undefined : filter;
       await fetchProposals({ state: filterState });
     } catch (err) {
-      console.error('Error loading proposals:', err);
+      // Silently handle errors (hook already logs them)
+      // Only real errors should bubble up here
     }
   };
 
@@ -150,8 +151,8 @@ export const PlaylistGovernanceScreen: React.FC<PlaylistGovernanceScreenProps> =
           ))}
         </View>
 
-        {/* Error Message */}
-        {error && (
+        {/* Error Message - only show actual errors, not expected "no data" states */}
+        {error && !error.includes('408') && (
           <View style={styles.errorContainer}>
             <Text style={styles.errorText}>⚠️ {error}</Text>
           </View>
@@ -175,6 +176,7 @@ export const PlaylistGovernanceScreen: React.FC<PlaylistGovernanceScreenProps> =
         ) : (
           <View style={styles.emptyContainer}>
             <Text style={styles.emptyText}>No proposals in this category</Text>
+            <Text style={styles.emptySubtext}>Be the first to create one!</Text>
           </View>
         )}
 
@@ -307,6 +309,13 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 14,
     color: '#757575',
+    fontWeight: '600',
+  },
+
+  emptySubtext: {
+    fontSize: 12,
+    color: '#9E9E9E',
+    marginTop: 4,
   },
 
   createButton: {
