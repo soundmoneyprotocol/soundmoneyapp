@@ -192,6 +192,8 @@ class AudiusOAuthIntegrationService {
               },
               session: signInData.session,
             };
+          } else {
+            console.warn('⚠️ Failed to sign in existing user:', signInError?.message || 'Unknown error');
           }
         }
         // Fallback: return user without token if sign-in fails
@@ -274,6 +276,8 @@ class AudiusOAuthIntegrationService {
         return null;
       }
 
+      console.log('✅ Audius user account created in Supabase');
+
       // Add delay to prevent rate limiting
       await this.delay(800);
 
@@ -299,8 +303,6 @@ class AudiusOAuthIntegrationService {
         console.warn('Profile creation warning:', profileError);
       }
 
-      console.log('✅ Audius user account created in Supabase');
-
       // Store password securely for future logins
       try {
         await SecureStore.setItemAsync(`audius_password_${authData.user.id}`, password);
@@ -309,16 +311,34 @@ class AudiusOAuthIntegrationService {
         console.warn('⚠️ Failed to store password:', error);
       }
 
-      // Now sign in with the created credentials to establish a session
-      console.log('🔑 Establishing Supabase session for new Audius user...');
+      // Use session from signup if available, otherwise return user without token
+      if (authData.session) {
+        console.log('✅ Session obtained from signup, token length:', authData.session.access_token?.length || 0);
+        return {
+          user: {
+            id: authData.user.id,
+            email: email,
+            name: audiusUser.name,
+            avatar: audiusUser.profileImageUrl,
+            provider: 'audius',
+            createdAt: authData.user.created_at,
+            token: authData.session.access_token,
+          },
+          session: authData.session,
+        };
+      }
+
+      console.log('⚠️ No session from signup, attempting manual sign-in...');
+
+      // Fallback: try to sign in with the created credentials
       const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
         email: email,
         password: password,
       });
 
       if (signInError) {
-        console.warn('⚠️ Failed to establish session:', signInError);
-        // Return user even if session establishment fails
+        console.warn('⚠️ Manual sign-in also failed:', signInError.message);
+        // Return user without token
         return {
           user: {
             id: authData.user.id,
@@ -331,7 +351,7 @@ class AudiusOAuthIntegrationService {
         };
       }
 
-      console.log('✅ Session established, token length:', signInData.session?.access_token?.length || 0);
+      console.log('✅ Manual sign-in succeeded, token length:', signInData.session?.access_token?.length || 0);
 
       return {
         user: {
