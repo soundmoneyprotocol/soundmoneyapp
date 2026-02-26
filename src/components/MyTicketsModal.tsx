@@ -326,20 +326,19 @@ const styles = StyleSheet.create({
   },
   statsContainer: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.md,
+    gap: spacing.sm,
     marginBottom: spacing.lg,
   },
   statCard: {
-    width: '48%',
+    flex: 1,
     paddingVertical: spacing.md,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.sm,
     borderRadius: 12,
     alignItems: 'center',
     gap: spacing.xs,
   },
   statIcon: {
-    fontSize: 24,
+    fontSize: 20,
   },
   statValue: {
     ...typography.h3,
