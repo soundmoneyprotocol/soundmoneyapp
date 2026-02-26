@@ -155,6 +155,7 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({ navigation }) 
       let blockchainPosts: TapestryContent[] = [];
       if (tapestryContentService.initialized()) {
         try {
+          console.log(`📝 Loading blockchain posts for user: ${user?.id || 'current-user'}`);
           const response = await tapestryContentService.getContentByProfile(
             user?.id || 'current-user',
             20,
@@ -164,7 +165,10 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({ navigation }) 
           console.log(`📝 Loaded ${blockchainPosts.length} blockchain posts`);
         } catch (error) {
           console.warn('Failed to load blockchain posts:', error);
+          // This is expected when API is unavailable - just use local posts
         }
+      } else {
+        console.log('ℹ️ Tapestry Content Service not initialized - using local posts only');
       }
 
       // Combine posts (blockchain first, then local)
@@ -268,6 +272,7 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({ navigation }) 
 
     return (
       <TouchableOpacity
+        key={`reaction-${reactionType}`}
         style={[styles.reactionButton, isActive && styles.activeReactionButton]}
         onPress={() => handleReaction(postId, reactionType, isComment, commentId)}
       >
@@ -405,7 +410,7 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({ navigation }) 
           {post.hashtags.length > 0 && (
             <View style={styles.hashtags}>
               {post.hashtags.map((tag, index) => (
-                <TouchableOpacity key={index} style={styles.hashtag}>
+                <TouchableOpacity key={`hashtag-${index}`} style={styles.hashtag}>
                   <Text style={styles.hashtagText}>{tag}</Text>
                 </TouchableOpacity>
               ))}
@@ -450,7 +455,7 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({ navigation }) 
                 Comments ({post.comment_count})
               </Text>
             </View>
-            {post.comments.map(renderComment)}
+            {post.comments.map(comment => renderComment(comment))}
 
             {/* Add Comment Input */}
             <View style={styles.addCommentContainer}>
@@ -572,7 +577,7 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({ navigation }) 
           </View>
         ) : (
           <View style={styles.postsList}>
-            {posts.map(renderPost)}
+            {posts.map(post => renderPost(post))}
           </View>
         )}
       </ScrollView>
