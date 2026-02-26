@@ -8,6 +8,8 @@ import { spotifyOAuthIntegrationService, SpotifyOAuthProfile } from '../services
 import { spotifyOAuthService } from '../services/spotifyOAuthService';
 import { soundmoneyOAuthService, SoundMoneyOAuthProfile } from '../services/soundmoneyOAuthService';
 import { supabase } from '../services/supabaseService';
+import { tapestryContentService } from '../services/tapestryContentService';
+import { tapestryCommentsService } from '../services/tapestryCommentsService';
 import { navigateToAccountAfterAuth } from '../navigation/RootNavigator';
 
 export interface AuthContextType {
@@ -112,6 +114,31 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     } catch (err) {
       console.warn('⚠️ Spotify OAuth initialization warning:', err);
     }
+
+    // Initialize Tapestry Content Service for blockchain-backed posts
+    const initTapestryServices = async () => {
+      try {
+        await tapestryContentService.initialize(
+          process.env.EXPO_PUBLIC_TAPESTRY_API_KEY,
+          process.env.EXPO_PUBLIC_TAPESTRY_NAMESPACE
+        );
+        console.log('✅ Tapestry Content Service initialized');
+      } catch (error) {
+        console.warn('⚠️ Tapestry Content Service initialization failed, using local storage fallback', error);
+      }
+
+      try {
+        await tapestryCommentsService.initialize(
+          process.env.EXPO_PUBLIC_TAPESTRY_API_KEY,
+          process.env.EXPO_PUBLIC_TAPESTRY_NAMESPACE
+        );
+        console.log('✅ Tapestry Comments Service initialized');
+      } catch (error) {
+        console.warn('⚠️ Tapestry Comments Service initialization failed, using local storage fallback', error);
+      }
+    };
+
+    initTapestryServices();
 
     sessionManagementService.startSessionValidation(5);
     restoreSession();
