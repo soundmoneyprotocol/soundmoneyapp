@@ -186,25 +186,35 @@ class TapestryContentService {
       const response = await fetch(url, config);
 
       if (!response.ok) {
-        let errorData: any = {};
+        let errorMessage = `HTTP ${response.status}: ${response.statusText}`;
         let errorBody = '';
 
         try {
-          errorData = await response.json();
-          errorBody = JSON.stringify(errorData);
-        } catch (e) {
+          // Read response body once as text first
           errorBody = await response.text();
+
+          // Try to parse as JSON
+          if (errorBody) {
+            try {
+              const errorData = JSON.parse(errorBody);
+              errorMessage = errorData.message || errorData.error || errorMessage;
+            } catch {
+              // If not JSON, use raw text
+              errorMessage = errorBody.substring(0, 200) || errorMessage;
+            }
+          }
+        } catch (readError) {
+          console.warn('Could not read error response body:', readError);
         }
 
-        const errorMessage = errorData.message || errorData.error || response.statusText || 'Unknown error';
         console.error(`❌ Tapestry API Error ${response.status}:`);
         console.error(`   Endpoint: ${urlDisplay}`);
         console.error(`   Message: ${errorMessage}`);
-        console.error(`   Body: ${errorBody}`);
+        if (errorBody) {
+          console.error(`   Body: ${errorBody.substring(0, 300)}`);
+        }
 
-        throw new Error(
-          `Tapestry API Error ${response.status}: ${errorMessage}`
-        );
+        throw new Error(`Tapestry API Error ${response.status}: ${errorMessage}`);
       }
 
       const data = await response.json();
