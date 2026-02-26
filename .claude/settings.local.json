@@ -83,7 +83,8 @@
       "Bash(kill 61411:*)",
       "WebFetch(domain:docs.usetapestry.dev)",
       "WebFetch(domain:kydlabs.com)",
-      "WebFetch(domain:docs.0x.org)"
+      "WebFetch(domain:docs.0x.org)",
+      "WebFetch(domain:docs.realms.today)"
     ],
     "deny": [],
     "ask": []
