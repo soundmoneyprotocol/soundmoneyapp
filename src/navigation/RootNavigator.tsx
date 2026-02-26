@@ -7,6 +7,7 @@ import { TorqueProvider } from '../contexts/TorqueContext';
 import { AppNavigator } from './AppNavigator';
 import { OnboardingNavigator } from './OnboardingNavigator';
 import { colors } from '../theme/colors';
+import { realmsGovernanceService } from '../services/realmsGovernanceService';
 
 const LoadingScreen: React.FC = () => (
   <View style={styles.loadingContainer}>
@@ -90,6 +91,24 @@ export const RootNavigator: React.FC = () => {
       setNavigationRef(navigationRef.current);
       console.log('✅ Navigation ref set');
     }
+  }, []);
+
+  // Initialize Realms Governance Service on app start
+  useEffect(() => {
+    const initializeRealms = () => {
+      const apiKey = process.env.EXPO_PUBLIC_REALMS_API_KEY;
+      const baseUrl = process.env.EXPO_PUBLIC_REALMS_API_BASE_URL;
+
+      if (apiKey && apiKey !== 'your_realms_api_key_here') {
+        realmsGovernanceService.initialize(apiKey, baseUrl);
+        console.log('🌐 Realms Governance Service initialized with API key');
+      } else {
+        realmsGovernanceService.initialize();
+        console.log('⛓️ Realms Governance Service initialized (on-chain fallback)');
+      }
+    };
+
+    initializeRealms();
   }, []);
 
   // Torque configuration
