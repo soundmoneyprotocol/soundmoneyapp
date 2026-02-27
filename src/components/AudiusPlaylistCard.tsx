@@ -69,24 +69,39 @@ export const AudiusPlaylistCard: React.FC<AudiusPlaylistCardProps> = ({
       }
 
       const data = await response.json();
-      const playlistData = data.data;
+
+      // Handle API response structure - data.data could be array or object
+      const playlistData = Array.isArray(data.data) ? data.data[0] : data.data;
+
+      if (!playlistData) {
+        throw new Error('Invalid playlist data structure');
+      }
+
+      // Extract user info - handle both direct user object and nested structures
+      const user = playlistData.user;
+      if (!user) {
+        throw new Error('User information not found in playlist data');
+      }
 
       const playlist: PlaylistData = {
         id: playlistData.id,
         name: playlistData.name,
-        description: playlistData.description,
-        playlistOwnerHandle: playlistData.user.handle,
-        playlistOwnerId: playlistData.user.id,
-        trackCount: playlistData.track_count,
+        description: playlistData.description || '',
+        playlistOwnerHandle: user.handle || user.username || 'Unknown',
+        playlistOwnerId: user.id,
+        trackCount: playlistData.track_count || 0,
         coverArtUrl: playlistData.artwork?.['480x480'] || playlistData.artwork?.['1000x1000'],
-        permalink: playlistData.permalink,
-        playlistContents: playlistData.playlist_contents?.map((item: any) => ({
-          key: item.track.id,
-          metadata: {
-            title: item.track.title,
-            artist: item.track.user?.handle || 'Unknown Artist',
-          },
-        })) || [],
+        permalink: playlistData.permalink || '',
+        playlistContents: (playlistData.playlist_contents || []).map((item: any) => {
+          const track = item.track || item;
+          return {
+            key: track.id,
+            metadata: {
+              title: track.title || 'Unknown',
+              artist: track.user?.handle || track.user?.username || 'Unknown Artist',
+            },
+          };
+        }),
       };
 
       setPlaylist(playlist);
@@ -286,7 +301,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
   },
   retryButtonText: {
-    ...typography.button,
+    ...typography.caption,
     fontWeight: '600',
   },
   header: {
