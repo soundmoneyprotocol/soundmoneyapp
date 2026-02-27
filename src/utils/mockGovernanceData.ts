@@ -14,6 +14,12 @@ export interface MockProposal {
   rejectVotes: number;
   totalVotes: number;
   description?: string;
+  voting: {
+    yes: number;
+    no: number;
+    abstain: number;
+    totalWeight: number;
+  };
 }
 
 /**
@@ -33,6 +39,12 @@ export const generateMockProposals = (): MockProposal[] => {
       rejectVotes: 340,
       totalVotes: 1590,
       description: 'Curate the top 50 charts for this month',
+      voting: {
+        yes: 1250,
+        no: 340,
+        abstain: 0,
+        totalWeight: 1590,
+      },
     },
     {
       id: '2',
@@ -45,6 +57,12 @@ export const generateMockProposals = (): MockProposal[] => {
       rejectVotes: 120,
       totalVotes: 1010,
       description: 'Showcase emerging indie artists',
+      voting: {
+        yes: 890,
+        no: 120,
+        abstain: 0,
+        totalWeight: 1010,
+      },
     },
     {
       id: '3',
@@ -57,6 +75,12 @@ export const generateMockProposals = (): MockProposal[] => {
       rejectVotes: 280,
       totalVotes: 2430,
       description: 'Feature the hottest trending songs',
+      voting: {
+        yes: 2150,
+        no: 280,
+        abstain: 0,
+        totalWeight: 2430,
+      },
     },
     {
       id: '4',
@@ -69,6 +93,12 @@ export const generateMockProposals = (): MockProposal[] => {
       rejectVotes: 220,
       totalVotes: 1900,
       description: 'Bring back the best hits from the 80s and 90s',
+      voting: {
+        yes: 1680,
+        no: 220,
+        abstain: 0,
+        totalWeight: 1900,
+      },
     },
   ];
 };
@@ -95,6 +125,12 @@ export const createMockProposal = (config: {
     rejectVotes: 0,
     totalVotes: 0,
     description: config.description || 'A new proposal',
+    voting: {
+      yes: 0,
+      no: 0,
+      abstain: 0,
+      totalWeight: 0,
+    },
   };
 };
 
