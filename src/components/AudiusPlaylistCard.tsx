@@ -54,6 +54,20 @@ export const AudiusPlaylistCard: React.FC<AudiusPlaylistCardProps> = ({
     fetchPlaylistData();
   }, [playlistId]);
 
+  const fetchTrackDetails = async (trackId: string): Promise<any> => {
+    try {
+      const response = await fetch(
+        `https://api.audius.co/v1/tracks/${trackId}`
+      );
+      if (!response.ok) return null;
+      const data = await response.json();
+      return data.data;
+    } catch (err) {
+      console.warn(`⚠️ Failed to fetch track ${trackId}:`, err);
+      return null;
+    }
+  };
+
   const fetchPlaylistData = async () => {
     try {
       setLoading(true);
@@ -69,28 +83,85 @@ export const AudiusPlaylistCard: React.FC<AudiusPlaylistCardProps> = ({
       }
 
       const data = await response.json();
-      const playlistData = data.data;
+      console.log('📊 API Response:', JSON.stringify(data, null, 2).substring(0, 500));
+
+      // Handle both array and object responses
+      let playlistMetadata: any;
+
+      if (Array.isArray(data.data)) {
+        // If it's an array, find the playlist object or use first item if it has playlist_contents
+        playlistMetadata = data.data.find((item: any) => item.playlist_contents) || data.data[0];
+        console.log('📊 Found in array, items:', data.data.length);
+      } else if (typeof data.data === 'object' && data.data !== null) {
+        // If it's an object, use it directly
+        playlistMetadata = data.data;
+        console.log('📊 Data is object (not array)');
+      } else {
+        throw new Error('Invalid playlist data structure');
+      }
+
+      if (!playlistMetadata) {
+        throw new Error('Playlist metadata not found');
+      }
+
+      console.log('✅ Found playlist metadata:', playlistMetadata.name);
+
+      // Extract user info
+      const user = playlistMetadata.user;
+      if (!user) {
+        throw new Error('User information not found in playlist data');
+      }
+
+      // Get playlist contents (track IDs)
+      const playlistContents = playlistMetadata.playlist_contents || [];
+      console.log(`📍 Playlist has ${playlistContents.length} track references`);
+
+      // Fetch full track details for each track ID
+      const tracks: Track[] = [];
+
+      if (playlistContents.length > 0) {
+        console.log('🔄 Fetching track details...');
+
+        // Fetch tracks in parallel (limit to first 10 to avoid too many requests)
+        const tracksToFetch = playlistContents.slice(0, 10);
+        const trackPromises = tracksToFetch.map((item: any) =>
+          fetchTrackDetails(item.track_id)
+        );
+
+        const trackDetails = await Promise.all(trackPromises);
+
+        trackDetails.forEach((track, index) => {
+          if (track) {
+            tracks.push({
+              key: track.id,
+              metadata: {
+                title: track.title || 'Unknown',
+                artist: track.user?.handle || track.user?.username || 'Unknown Artist',
+              },
+            });
+            console.log(`✨ Loaded: ${track.title} by ${track.user?.handle || track.user?.username}`);
+          } else {
+            console.warn(`⚠️ Track ${index} returned null`);
+          }
+        });
+
+        console.log(`✅ Loaded ${tracks.length} out of ${playlistContents.length} tracks`);
+      }
 
       const playlist: PlaylistData = {
-        id: playlistData.id,
-        name: playlistData.name,
-        description: playlistData.description,
-        playlistOwnerHandle: playlistData.user.handle,
-        playlistOwnerId: playlistData.user.id,
-        trackCount: playlistData.track_count,
-        coverArtUrl: playlistData.artwork?.['480x480'] || playlistData.artwork?.['1000x1000'],
-        permalink: playlistData.permalink,
-        playlistContents: playlistData.playlist_contents?.map((item: any) => ({
-          key: item.track.id,
-          metadata: {
-            title: item.track.title,
-            artist: item.track.user?.handle || 'Unknown Artist',
-          },
-        })) || [],
+        id: playlistMetadata.id,
+        name: playlistMetadata.name || 'Untitled Playlist',
+        description: playlistMetadata.description || '',
+        playlistOwnerHandle: user.handle || user.username || 'Unknown',
+        playlistOwnerId: user.id,
+        trackCount: playlistContents.length,
+        coverArtUrl: playlistMetadata.artwork?.['480x480'] || playlistMetadata.artwork?.['1000x1000'],
+        permalink: playlistMetadata.permalink || '',
+        playlistContents: tracks,
       };
 
       setPlaylist(playlist);
-      console.log(`✅ Playlist loaded: ${playlist.name}`);
+      console.log(`✅ Playlist loaded: "${playlist.name}" with ${tracks.length} tracks`);
 
       if (onPlaylistLoad) {
         onPlaylistLoad(playlist);
@@ -179,11 +250,11 @@ export const AudiusPlaylistCard: React.FC<AudiusPlaylistCardProps> = ({
       )}
 
       {/* Tracks List */}
-      {playlist.playlistContents.length > 0 && (
+      {playlist.playlistContents && playlist.playlistContents.length > 0 ? (
         <View style={[styles.tracksSection, { borderTopColor: colors.border.primary }]}>
           <View style={styles.tracksHeader}>
             <Text style={[styles.sectionTitle, { color: colors.text.primary }]}>
-              Tracks ({playlist.trackCount})
+              Tracks ({playlist.playlistContents.length})
             </Text>
           </View>
           <ScrollView
@@ -193,7 +264,7 @@ export const AudiusPlaylistCard: React.FC<AudiusPlaylistCardProps> = ({
           >
             {playlist.playlistContents.slice(0, 5).map((track, index) => (
               <View
-                key={track.key}
+                key={`${track.key}-${index}`}
                 style={[styles.trackItem, { borderBottomColor: colors.border.primary }]}
               >
                 <Text style={[styles.trackNumber, { color: colors.text.secondary }]}>
@@ -215,12 +286,19 @@ export const AudiusPlaylistCard: React.FC<AudiusPlaylistCardProps> = ({
                 </View>
               </View>
             ))}
-            {playlist.trackCount > 5 && (
+            {playlist.playlistContents.length > 5 && (
               <Text style={[styles.moreTracksText, { color: colors.text.secondary }]}>
-                + {playlist.trackCount - 5} more tracks
+                + {playlist.playlistContents.length - 5} more tracks
               </Text>
             )}
           </ScrollView>
+        </View>
+      ) : (
+        <View style={[styles.noTracksContainer, { borderTopColor: colors.border.primary }]}>
+          <Ionicons name="musical-notes" size={32} color={colors.text.secondary} />
+          <Text style={[styles.noTracksText, { color: colors.text.secondary }]}>
+            No tracks available
+          </Text>
         </View>
       )}
 
@@ -286,7 +364,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
   },
   retryButtonText: {
-    ...typography.button,
+    ...typography.caption,
     fontWeight: '600',
   },
   header: {
@@ -384,6 +462,17 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
     paddingVertical: spacing.md,
     textAlign: 'center',
+  },
+  noTracksContainer: {
+    paddingVertical: spacing.xl,
+    paddingHorizontal: spacing.lg,
+    alignItems: 'center',
+    gap: spacing.md,
+    borderTopWidth: 1,
+  },
+  noTracksText: {
+    ...typography.body,
+    fontStyle: 'italic',
   },
   audiosLink: {
     flexDirection: 'row',
