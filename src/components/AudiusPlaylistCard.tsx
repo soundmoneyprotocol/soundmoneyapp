@@ -69,6 +69,7 @@ export const AudiusPlaylistCard: React.FC<AudiusPlaylistCardProps> = ({
       }
 
       const data = await response.json();
+      console.log('📊 API Response:', JSON.stringify(data, null, 2));
 
       // Handle API response structure - data.data could be array or object
       const playlistData = Array.isArray(data.data) ? data.data[0] : data.data;
@@ -83,29 +84,34 @@ export const AudiusPlaylistCard: React.FC<AudiusPlaylistCardProps> = ({
         throw new Error('User information not found in playlist data');
       }
 
+      // Extract playlist contents - may be array or need separate fetch
+      const tracks = (playlistData.playlist_contents || []).map((item: any) => {
+        const track = item.track || item;
+        return {
+          key: track.id,
+          metadata: {
+            title: track.title || 'Unknown',
+            artist: track.user?.handle || track.user?.username || 'Unknown Artist',
+          },
+        };
+      });
+
+      console.log(`📈 Extracted ${tracks.length} tracks from playlist_contents`);
+
       const playlist: PlaylistData = {
         id: playlistData.id,
         name: playlistData.name,
         description: playlistData.description || '',
         playlistOwnerHandle: user.handle || user.username || 'Unknown',
         playlistOwnerId: user.id,
-        trackCount: playlistData.track_count || 0,
+        trackCount: playlistData.track_count || tracks.length || 0,
         coverArtUrl: playlistData.artwork?.['480x480'] || playlistData.artwork?.['1000x1000'],
         permalink: playlistData.permalink || '',
-        playlistContents: (playlistData.playlist_contents || []).map((item: any) => {
-          const track = item.track || item;
-          return {
-            key: track.id,
-            metadata: {
-              title: track.title || 'Unknown',
-              artist: track.user?.handle || track.user?.username || 'Unknown Artist',
-            },
-          };
-        }),
+        playlistContents: tracks,
       };
 
       setPlaylist(playlist);
-      console.log(`✅ Playlist loaded: ${playlist.name}`);
+      console.log(`✅ Playlist loaded: ${playlist.name} with ${tracks.length} tracks`);
 
       if (onPlaylistLoad) {
         onPlaylistLoad(playlist);
@@ -194,11 +200,11 @@ export const AudiusPlaylistCard: React.FC<AudiusPlaylistCardProps> = ({
       )}
 
       {/* Tracks List */}
-      {playlist.playlistContents.length > 0 && (
+      {playlist.playlistContents && playlist.playlistContents.length > 0 ? (
         <View style={[styles.tracksSection, { borderTopColor: colors.border.primary }]}>
           <View style={styles.tracksHeader}>
             <Text style={[styles.sectionTitle, { color: colors.text.primary }]}>
-              Tracks ({playlist.trackCount})
+              Tracks ({playlist.playlistContents.length})
             </Text>
           </View>
           <ScrollView
@@ -230,12 +236,19 @@ export const AudiusPlaylistCard: React.FC<AudiusPlaylistCardProps> = ({
                 </View>
               </View>
             ))}
-            {playlist.trackCount > 5 && (
+            {playlist.playlistContents.length > 5 && (
               <Text style={[styles.moreTracksText, { color: colors.text.secondary }]}>
-                + {playlist.trackCount - 5} more tracks
+                + {playlist.playlistContents.length - 5} more tracks
               </Text>
             )}
           </ScrollView>
+        </View>
+      ) : (
+        <View style={[styles.noTracksContainer, { borderTopColor: colors.border.primary }]}>
+          <Ionicons name="musical-notes" size={32} color={colors.text.secondary} />
+          <Text style={[styles.noTracksText, { color: colors.text.secondary }]}>
+            No tracks available
+          </Text>
         </View>
       )}
 
@@ -399,6 +412,17 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
     paddingVertical: spacing.md,
     textAlign: 'center',
+  },
+  noTracksContainer: {
+    paddingVertical: spacing.xl,
+    paddingHorizontal: spacing.lg,
+    alignItems: 'center',
+    gap: spacing.md,
+    borderTopWidth: 1,
+  },
+  noTracksText: {
+    ...typography.body,
+    fontStyle: 'italic',
   },
   audiosLink: {
     flexDirection: 'row',
