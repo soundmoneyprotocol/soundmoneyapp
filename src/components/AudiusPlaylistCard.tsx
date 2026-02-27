@@ -54,6 +54,20 @@ export const AudiusPlaylistCard: React.FC<AudiusPlaylistCardProps> = ({
     fetchPlaylistData();
   }, [playlistId]);
 
+  const fetchTrackDetails = async (trackId: string): Promise<any> => {
+    try {
+      const response = await fetch(
+        `https://api.audius.co/v1/tracks/${trackId}`
+      );
+      if (!response.ok) return null;
+      const data = await response.json();
+      return data.data;
+    } catch (err) {
+      console.warn(`⚠️ Failed to fetch track ${trackId}:`, err);
+      return null;
+    }
+  };
+
   const fetchPlaylistData = async () => {
     try {
       setLoading(true);
@@ -69,63 +83,69 @@ export const AudiusPlaylistCard: React.FC<AudiusPlaylistCardProps> = ({
       }
 
       const data = await response.json();
-      console.log('📊 API Response data array length:', data.data?.length);
+      console.log('📊 API Response:', JSON.stringify(data, null, 2).substring(0, 500));
 
-      // The API returns an array with track objects followed by the playlist object
-      if (!Array.isArray(data.data) || data.data.length === 0) {
+      // Handle both array and object responses
+      let playlistMetadata: any;
+
+      if (Array.isArray(data.data)) {
+        // If it's an array, find the playlist object or use first item if it has playlist_contents
+        playlistMetadata = data.data.find((item: any) => item.playlist_contents) || data.data[0];
+        console.log('📊 Found in array, items:', data.data.length);
+      } else if (typeof data.data === 'object' && data.data !== null) {
+        // If it's an object, use it directly
+        playlistMetadata = data.data;
+        console.log('📊 Data is object (not array)');
+      } else {
         throw new Error('Invalid playlist data structure');
       }
 
-      // Find the playlist object (it has playlist_contents and track_count)
-      const playlistMetadata = data.data.find(
-        (item: any) => item.playlist_contents && item.track_count !== undefined
-      );
-
       if (!playlistMetadata) {
-        throw new Error('Playlist metadata not found in response');
+        throw new Error('Playlist metadata not found');
       }
 
       console.log('✅ Found playlist metadata:', playlistMetadata.name);
-
-      // Create a map of track IDs to track objects for quick lookup
-      const tracksMap = new Map<string, any>();
-      data.data.forEach((item: any) => {
-        if (item.id && item.title) {
-          tracksMap.set(item.id, item);
-          console.log(`📝 Indexed track: ${item.id} - ${item.title}`);
-        }
-      });
-
-      console.log(`📊 Total tracks in response: ${tracksMap.size}`);
-
-      // Map playlist_contents (which just have track IDs) to full track objects
-      const tracks: Track[] = [];
-      if (playlistMetadata.playlist_contents && Array.isArray(playlistMetadata.playlist_contents)) {
-        playlistMetadata.playlist_contents.forEach((contentItem: any) => {
-          const trackId = contentItem.track_id;
-          const fullTrack = tracksMap.get(trackId);
-
-          if (fullTrack) {
-            tracks.push({
-              key: fullTrack.id,
-              metadata: {
-                title: fullTrack.title || 'Unknown',
-                artist: fullTrack.user?.handle || fullTrack.user?.username || 'Unknown Artist',
-              },
-            });
-            console.log(`✨ Matched: ${trackId} -> ${fullTrack.title}`);
-          } else {
-            console.warn(`⚠️ Track ${trackId} not found in response`);
-          }
-        });
-      }
-
-      console.log(`🎵 Successfully mapped ${tracks.length} tracks`);
 
       // Extract user info
       const user = playlistMetadata.user;
       if (!user) {
         throw new Error('User information not found in playlist data');
+      }
+
+      // Get playlist contents (track IDs)
+      const playlistContents = playlistMetadata.playlist_contents || [];
+      console.log(`📍 Playlist has ${playlistContents.length} track references`);
+
+      // Fetch full track details for each track ID
+      const tracks: Track[] = [];
+
+      if (playlistContents.length > 0) {
+        console.log('🔄 Fetching track details...');
+
+        // Fetch tracks in parallel (limit to first 10 to avoid too many requests)
+        const tracksToFetch = playlistContents.slice(0, 10);
+        const trackPromises = tracksToFetch.map((item: any) =>
+          fetchTrackDetails(item.track_id)
+        );
+
+        const trackDetails = await Promise.all(trackPromises);
+
+        trackDetails.forEach((track, index) => {
+          if (track) {
+            tracks.push({
+              key: track.id,
+              metadata: {
+                title: track.title || 'Unknown',
+                artist: track.user?.handle || track.user?.username || 'Unknown Artist',
+              },
+            });
+            console.log(`✨ Loaded: ${track.title} by ${track.user?.handle || track.user?.username}`);
+          } else {
+            console.warn(`⚠️ Track ${index} returned null`);
+          }
+        });
+
+        console.log(`✅ Loaded ${tracks.length} out of ${playlistContents.length} tracks`);
       }
 
       const playlist: PlaylistData = {
@@ -134,7 +154,7 @@ export const AudiusPlaylistCard: React.FC<AudiusPlaylistCardProps> = ({
         description: playlistMetadata.description || '',
         playlistOwnerHandle: user.handle || user.username || 'Unknown',
         playlistOwnerId: user.id,
-        trackCount: tracks.length,
+        trackCount: playlistContents.length,
         coverArtUrl: playlistMetadata.artwork?.['480x480'] || playlistMetadata.artwork?.['1000x1000'],
         permalink: playlistMetadata.permalink || '',
         playlistContents: tracks,
