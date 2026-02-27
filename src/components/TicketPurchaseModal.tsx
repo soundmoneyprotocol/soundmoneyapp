@@ -73,14 +73,18 @@ export const TicketPurchaseModal: React.FC<TicketPurchaseModalProps> = ({
   };
 
   // Calculate pricing
+  // General: Base price
+  // VIP: 50% more than General (Base * 1.5)
+  // Premium: 100% more than VIP (VIP * 2 = Base * 3)
   const getTicketPrice = () => {
+    const basePrice = event?.ticketInfo.price || 0;
     switch (ticketType) {
       case 'vip':
-        return event ? event.ticketInfo.price * 1.5 : 0;
+        return basePrice * 1.5; // 50% increase from General
       case 'premium':
-        return event ? event.ticketInfo.price * 2 : 0;
+        return basePrice * 3; // 100% increase from VIP (which is 200% of General)
       default:
-        return event?.ticketInfo.price || 0;
+        return basePrice;
     }
   };
 
@@ -237,6 +241,13 @@ export const TicketPurchaseModal: React.FC<TicketPurchaseModalProps> = ({
                   </Text>
                 </TouchableOpacity>
               ))}
+            </View>
+
+            {/* Pricing Info */}
+            <View style={[styles.pricingInfo, { backgroundColor: colors.brand.accent + '10' }]}>
+              <Text style={[styles.pricingInfoText, { color: colors.text.secondary }]}>
+                💡 VIP is 50% more than General • Premium is 100% more than VIP
+              </Text>
             </View>
           </View>
 
@@ -426,6 +437,7 @@ const styles = StyleSheet.create({
   },
   typeSelector: {
     gap: spacing.sm,
+    marginBottom: spacing.md,
   },
   typeButton: {
     padding: spacing.md,
@@ -441,6 +453,16 @@ const styles = StyleSheet.create({
   typePrice: {
     ...typography.small,
     fontWeight: '600',
+  },
+  pricingInfo: {
+    padding: spacing.sm,
+    borderRadius: 8,
+    marginTop: spacing.sm,
+  },
+  pricingInfoText: {
+    ...typography.small,
+    textAlign: 'center',
+    fontWeight: '500',
   },
   quantitySelector: {
     flexDirection: 'row',
