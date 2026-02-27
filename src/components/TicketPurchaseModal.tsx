@@ -1,7 +1,7 @@
 /**
  * Ticket Purchase Modal
  *
- * cNFT ticket purchase flow for hackathon demo
+ * cNFT ticket purchase flow with multi-currency pricing
  */
 
 import React, { useState, useEffect } from 'react';
@@ -20,6 +20,7 @@ import { colors, spacing, typography } from '../theme/colors';
 import { cnftTicketingService, TicketPurchaseRequest } from '../services/cnftTicketingService';
 import { KydLabsEvent } from '../services/kydlabsService';
 import { walletManagementService } from '../services/walletManagementService';
+import { priceConversionService, PriceData } from '../services/priceConversionService';
 
 interface TicketPurchaseModalProps {
   visible: boolean;
@@ -36,15 +37,18 @@ export const TicketPurchaseModal: React.FC<TicketPurchaseModalProps> = ({
 }) => {
   const [quantity, setQuantity] = useState(1);
   const [ticketType, setTicketType] = useState<'general' | 'vip' | 'premium'>('general');
-  const [currency, setCurrency] = useState<'SOL' | 'BZY'>('SOL');
+  const [currency, setCurrency] = useState<'SOL' | 'BZY' | 'USDC'>('SOL');
   const [loading, setLoading] = useState(false);
   const [walletAddress, setWalletAddress] = useState<string | null>(null);
   const [walletLoading, setWalletLoading] = useState(true);
+  const [prices, setPrices] = useState<PriceData | null>(null);
+  const [pricesLoading, setPricesLoading] = useState(true);
 
-  // Get connected wallet on mount or when visible changes
+  // Get connected wallet and fetch prices on mount or when visible changes
   useEffect(() => {
     if (visible) {
       loadConnectedWallet();
+      loadPrices();
     }
   }, [visible]);
 
@@ -58,13 +62,11 @@ export const TicketPurchaseModal: React.FC<TicketPurchaseModalProps> = ({
         setWalletAddress(primaryWallet.address);
       } else {
         console.warn('⚠️ No connected wallet found');
-        // Fallback to demo wallet for hackathon
         const demoWallet = '7h5Ky7n3Z2x9Q4w1p6m8L9v3c5d1e7f9g2h4j5k6l';
         setWalletAddress(demoWallet);
       }
     } catch (error) {
       console.error('Failed to load wallet:', error);
-      // Fallback to demo wallet
       const demoWallet = '7h5Ky7n3Z2x9Q4w1p6m8L9v3c5d1e7f9g2h4j5k6l';
       setWalletAddress(demoWallet);
     } finally {
@@ -72,24 +74,59 @@ export const TicketPurchaseModal: React.FC<TicketPurchaseModalProps> = ({
     }
   };
 
+  const loadPrices = async () => {
+    try {
+      setPricesLoading(true);
+      console.log('💰 Fetching live prices...');
+      const fetchedPrices = await priceConversionService.fetchPrices();
+      setPrices(fetchedPrices);
+      console.log('✅ Prices loaded:', fetchedPrices);
+    } catch (error) {
+      console.error('Failed to fetch prices:', error);
+      setPrices(priceConversionService.getPrices());
+    } finally {
+      setPricesLoading(false);
+    }
+  };
+
   // Calculate pricing
-  // General: Base price
-  // VIP: 50% more than General (Base * 1.5)
-  // Premium: 100% more than VIP (VIP * 2 = Base * 3)
   const getTicketPrice = () => {
     const basePrice = event?.ticketInfo.price || 0;
     switch (ticketType) {
       case 'vip':
-        return basePrice * 1.5; // 50% increase from General
+        return basePrice * 1.5;
       case 'premium':
-        return basePrice * 3; // 100% increase from VIP (which is 200% of General)
+        return basePrice * 3;
       default:
         return basePrice;
     }
   };
 
   const ticketPrice = getTicketPrice();
-  const totalPrice = ticketPrice * quantity;
+  const totalPriceUSD = ticketPrice * quantity;
+
+  // Convert USD to different currencies
+  const getPriceInCurrency = (usdAmount: number, curr: 'SOL' | 'BZY' | 'USDC'): number => {
+    if (!prices) return 0;
+    return usdAmount / prices[curr];
+  };
+
+  const totalInSOL = getPriceInCurrency(totalPriceUSD, 'SOL');
+  const totalInBZY = getPriceInCurrency(totalPriceUSD, 'BZY');
+  const totalInUSDC = getPriceInCurrency(totalPriceUSD, 'USDC');
+
+  const getTotalInSelectedCurrency = () => {
+    switch (currency) {
+      case 'SOL':
+        return totalInSOL;
+      case 'BZY':
+        return totalInBZY;
+      case 'USDC':
+        return totalInUSDC;
+      default:
+        return totalInSOL;
+    }
+  };
 
   const handlePurchase = async () => {
     if (!event || !walletAddress) return;
@@ -98,10 +135,8 @@ export const TicketPurchaseModal: React.FC<TicketPurchaseModalProps> = ({
       setLoading(true);
       console.log('🎫 Processing purchase...');
 
-      // Initialize service
       await cnftTicketingService.initialize();
 
-      // Create purchase request
       const purchaseRequest: TicketPurchaseRequest = {
         eventId: event.id,
         eventTitle: event.title,
@@ -110,11 +145,10 @@ export const TicketPurchaseModal: React.FC<TicketPurchaseModalProps> = ({
         quantity,
         ticketType,
         price: ticketPrice,
-        currency,
+        currency: currency === 'USDC' ? 'SOL' : currency, // cNFT service expects SOL/BZY
         buyerWallet: walletAddress,
       };
 
-      // Process purchase
       const result = await cnftTicketingService.purchaseTicket(purchaseRequest);
 
       if (result.success) {
@@ -283,7 +317,7 @@ export const TicketPurchaseModal: React.FC<TicketPurchaseModalProps> = ({
               Payment Currency
             </Text>
             <View style={styles.currencySelector}>
-              {(['SOL', 'BZY'] as const).map((curr) => (
+              {(['SOL', 'BZY', 'USDC'] as const).map((curr) => (
                 <TouchableOpacity
                   key={curr}
                   style={[
@@ -314,14 +348,55 @@ export const TicketPurchaseModal: React.FC<TicketPurchaseModalProps> = ({
             </View>
           </View>
 
+          {/* Live Price Conversion */}
+          {!pricesLoading && prices && (
+            <View style={[styles.section, { backgroundColor: colors.brand.accent + '08' }]}>
+              <Text style={[styles.sectionTitle, { color: colors.text.primary }]}>
+                💱 Current Prices
+              </Text>
+              <View style={styles.priceConversionGrid}>
+                {[
+                  { symbol: 'SOL', price: prices.SOL, amount: totalInSOL },
+                  { symbol: 'BEZY', price: prices.BEZY, amount: totalInBZY },
+                  { symbol: 'USDC', price: prices.USDC, amount: totalInUSDC },
+                ].map((item) => (
+                  <View
+                    key={item.symbol}
+                    style={[
+                      styles.conversionBox,
+                      {
+                        backgroundColor:
+                          currency === item.symbol
+                            ? colors.brand.accent + '20'
+                            : colors.background.card,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.conversionSymbol, { color: colors.text.primary }]}>
+                      {item.symbol}
+                    </Text>
+                    <Text
+                      style={[styles.conversionPrice, { color: colors.text.secondary }]}
+                    >
+                      ${item.price.toFixed(item.symbol === 'BEZY' ? 4 : 2)}
+                    </Text>
+                    <Text style={[styles.conversionAmount, { color: colors.brand.accent }]}>
+                      {item.amount.toFixed(6)} {item.symbol}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          )}
+
           {/* Price Breakdown */}
           <View style={[styles.section, { backgroundColor: colors.background.card }]}>
             <View style={styles.priceRow}>
               <Text style={[styles.priceLabel, { color: colors.text.secondary }]}>
-                Unit Price:
+                Unit Price (USD):
               </Text>
               <Text style={[styles.priceValue, { color: colors.text.primary }]}>
-                ${ticketPrice.toFixed(2)}
+                ${getTicketPrice().toFixed(2)}
               </Text>
             </View>
             <View style={styles.priceRow}>
@@ -335,10 +410,18 @@ export const TicketPurchaseModal: React.FC<TicketPurchaseModalProps> = ({
             <View style={[styles.priceDivider, { borderBottomColor: colors.border.primary }]} />
             <View style={styles.priceRow}>
               <Text style={[styles.totalLabel, { color: colors.text.primary }]}>
-                Total:
+                Total (USD):
               </Text>
               <Text style={[styles.totalPrice, { color: colors.brand.accent }]}>
-                {totalPrice.toFixed(2)} {currency}
+                ${totalPriceUSD.toFixed(2)}
+              </Text>
+            </View>
+            <View style={styles.priceRow}>
+              <Text style={[styles.totalLabel, { color: colors.text.primary }]}>
+                You Pay ({currency}):
+              </Text>
+              <Text style={[styles.totalPrice, { color: colors.brand.accent }]}>
+                {getTotalInSelectedCurrency().toFixed(6)} {currency}
               </Text>
             </View>
           </View>
@@ -347,8 +430,8 @@ export const TicketPurchaseModal: React.FC<TicketPurchaseModalProps> = ({
           <View style={[styles.infoBox, { backgroundColor: colors.brand.accent + '15' }]}>
             <Ionicons name="information-circle" size={16} color={colors.brand.accent} />
             <Text style={[styles.infoText, { color: colors.text.secondary }]}>
-              Tickets will be minted as cNFTs on Solana blockchain and stored securely in your
-              wallet.
+              Prices updated in real-time. Tickets will be minted as cNFTs on Solana and stored
+              securely in your wallet.
             </Text>
           </View>
         </ScrollView>
@@ -358,7 +441,7 @@ export const TicketPurchaseModal: React.FC<TicketPurchaseModalProps> = ({
           <TouchableOpacity
             style={[styles.cancelButton, { borderColor: colors.border.primary }]}
             onPress={onClose}
-            disabled={loading || walletLoading}
+            disabled={loading || walletLoading || pricesLoading}
           >
             <Text style={[styles.cancelButtonText, { color: colors.text.primary }]}>
               Cancel
@@ -368,15 +451,15 @@ export const TicketPurchaseModal: React.FC<TicketPurchaseModalProps> = ({
           <TouchableOpacity
             style={[styles.purchaseButton, { backgroundColor: colors.brand.accent }]}
             onPress={handlePurchase}
-            disabled={loading || walletLoading || !walletAddress}
+            disabled={loading || walletLoading || !walletAddress || pricesLoading}
           >
-            {loading || walletLoading ? (
+            {loading || walletLoading || pricesLoading ? (
               <ActivityIndicator size="small" color={colors.background.primary} />
             ) : (
               <>
                 <Ionicons name="ticket" size={18} color={colors.background.primary} />
                 <Text style={[styles.purchaseButtonText, { color: colors.background.primary }]}>
-                  Buy for {totalPrice.toFixed(2)} {currency}
+                  Buy for {getTotalInSelectedCurrency().toFixed(6)} {currency}
                 </Text>
               </>
             )}
@@ -497,6 +580,32 @@ const styles = StyleSheet.create({
   },
   currencyText: {
     ...typography.body,
+  },
+  priceConversionGrid: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  conversionBox: {
+    flex: 1,
+    padding: spacing.md,
+    borderRadius: 8,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: colors.border.primary,
+  },
+  conversionSymbol: {
+    ...typography.body,
+    fontWeight: '700',
+    marginBottom: spacing.xs,
+  },
+  conversionPrice: {
+    ...typography.small,
+    marginBottom: spacing.xs,
+  },
+  conversionAmount: {
+    ...typography.small,
+    fontWeight: '600',
   },
   priceRow: {
     flexDirection: 'row',
