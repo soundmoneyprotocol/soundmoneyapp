@@ -26,6 +26,7 @@ import {
   PayolaProposal,
   VotingPower,
 } from '../services/tokenCuratedPlaylistService';
+import { AudiusPlaylistCard } from './AudiusPlaylistCard';
 
 interface PlaylistModalProps {
   visible: boolean;
@@ -396,6 +397,9 @@ export const PlaylistModal: React.FC<PlaylistModalProps> = ({ visible, onClose }
             <Text style={styles.createButtonText}>Create</Text>
           </TouchableOpacity>
         </View>
+
+        {/* Audius Playlist Integration */}
+        <AudiusPlaylistCard playlistId="l5Q60YO" />
 
         {createMode && (
           <View style={styles.createForm}>

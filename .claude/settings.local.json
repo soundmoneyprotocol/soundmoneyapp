@@ -85,7 +85,8 @@
       "WebFetch(domain:kydlabs.com)",
       "WebFetch(domain:docs.0x.org)",
       "WebFetch(domain:docs.realms.today)",
-      "Bash(npx ts-node:*)"
+      "Bash(npx ts-node:*)",
+      "Bash(tail:*)"
     ],
     "deny": [],
     "ask": []
