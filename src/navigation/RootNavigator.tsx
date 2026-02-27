@@ -7,6 +7,7 @@ import { TorqueProvider } from '../contexts/TorqueContext';
 import { AppNavigator } from './AppNavigator';
 import { OnboardingNavigator } from './OnboardingNavigator';
 import { colors } from '../theme/colors';
+import { realmsGovernanceService } from '../services/realmsGovernanceService';
 
 const LoadingScreen: React.FC = () => (
   <View style={styles.loadingContainer}>
@@ -90,6 +91,36 @@ export const RootNavigator: React.FC = () => {
       setNavigationRef(navigationRef.current);
       console.log('✅ Navigation ref set');
     }
+  }, []);
+
+  // Initialize Realms Governance Service on app start
+  useEffect(() => {
+    const initializeRealmsGovernance = () => {
+      const rpcUrl = process.env.EXPO_PUBLIC_SOLANA_RPC;
+      const apiKey = process.env.EXPO_PUBLIC_REALMS_API_KEY;
+      const governanceProgramId = process.env.EXPO_PUBLIC_REALMS_PROGRAM_ID;
+
+      console.log('🏛️ Initializing Realms Governance Service...');
+
+      realmsGovernanceService.initialize({
+        rpcUrl,
+        apiKey,
+        governanceProgramId,
+      });
+
+      const dataSource = realmsGovernanceService.getDataSource();
+      if (dataSource === 'sdk') {
+        console.log('🔗 ✅ Realms SDK active (governance-idl-sdk)');
+      } else if (dataSource === 'api') {
+        console.log('🌐 ✅ Realms API active');
+      } else {
+        console.warn(
+          '⚠️ No Realms governance data source configured. Provide RPC URL or API key.'
+        );
+      }
+    };
+
+    initializeRealmsGovernance();
   }, []);
 
   // Torque configuration

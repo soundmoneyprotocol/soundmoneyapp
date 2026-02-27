@@ -27,6 +27,7 @@ export interface SignUpWithAudiusResult {
   user?: User;
   profile?: AudiusOAuthProfile;
   token?: AudiusAuthToken;
+  session?: any;
   error?: string;
 }
 
@@ -53,10 +54,10 @@ class AudiusOAuthIntegrationService {
 
       console.log(`✅ Audius OAuth successful for @${audiusUser.handle}`);
 
-      // Create or link user in Supabase
-      const appUser = await this.getOrCreateAudiusUser(audiusUser);
+      // Create or link user in Supabase and establish session
+      const userWithSession = await this.getOrCreateAudiusUser(audiusUser);
 
-      if (!appUser) {
+      if (!userWithSession) {
         return {
           success: false,
           error: 'Failed to create user account',
@@ -77,8 +78,9 @@ class AudiusOAuthIntegrationService {
 
       return {
         success: true,
-        user: appUser,
+        user: userWithSession.user,
         profile,
+        session: userWithSession.session,
         token: authResult.token,
       };
     } catch (error) {
@@ -111,10 +113,10 @@ class AudiusOAuthIntegrationService {
 
       console.log(`✅ Audius OAuth successful for @${audiusUser.handle}`);
 
-      // Create or link user in Supabase
-      const appUser = await this.getOrCreateAudiusUser(audiusUser);
+      // Create or link user in Supabase and establish session
+      const userWithSession = await this.getOrCreateAudiusUser(audiusUser);
 
-      if (!appUser) {
+      if (!userWithSession) {
         return {
           success: false,
           error: 'Failed to create user account',
@@ -135,8 +137,9 @@ class AudiusOAuthIntegrationService {
 
       return {
         success: true,
-        user: appUser,
+        user: userWithSession.user,
         profile,
+        session: userWithSession.session,
         token: authResult.token,
       };
     } catch (error) {
@@ -149,11 +152,11 @@ class AudiusOAuthIntegrationService {
   }
 
   /**
-   * Get or create Supabase user from Audius profile
+   * Get or create Supabase user from Audius profile and establish session
    */
   private async getOrCreateAudiusUser(
     audiusUser: AudiusUser
-  ): Promise<User | null> {
+  ): Promise<{ user: User; session?: any } | null> {
     try {
       const email = audiusUser.email || `${audiusUser.handle}@audius.co`;
 
@@ -167,13 +170,43 @@ class AudiusOAuthIntegrationService {
 
       if (existingUser) {
         console.log('✅ Found existing Audius user in Supabase');
+        // For existing users, try to get stored password and sign in
+        const storedPassword = await SecureStore.getItemAsync(`audius_password_${existingUser.user_id}`);
+        if (storedPassword) {
+          console.log('🔑 Signing in existing user with stored credentials...');
+          const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
+            email: email,
+            password: storedPassword,
+          });
+          if (!signInError && signInData.session) {
+            console.log('✅ Session established for existing user, token length:', signInData.session.access_token?.length || 0);
+            return {
+              user: {
+                id: existingUser.user_id,
+                email: existingUser.email || email,
+                name: existingUser.name,
+                avatar: existingUser.avatar_url,
+                provider: 'audius',
+                createdAt: existingUser.created_at,
+                token: signInData.session.access_token,
+              },
+              session: signInData.session,
+            };
+          } else {
+            console.warn('⚠️ Failed to sign in existing user:', signInError?.message || 'Unknown error');
+          }
+        }
+        // Fallback: return user without token if sign-in fails
+        console.log('⚠️ Could not establish session for existing user, returning without token');
         return {
-          id: existingUser.user_id,
-          email: existingUser.email || email,
-          name: existingUser.name,
-          avatar: existingUser.avatar_url,
-          provider: 'audius',
-          createdAt: existingUser.created_at,
+          user: {
+            id: existingUser.user_id,
+            email: existingUser.email || email,
+            name: existingUser.name,
+            avatar: existingUser.avatar_url,
+            provider: 'audius',
+            createdAt: existingUser.created_at,
+          },
         };
       }
 
@@ -205,22 +238,29 @@ class AudiusOAuthIntegrationService {
           return null;
         }
 
+        // Get current session for linked user
+        const { data: { session } } = await supabase.auth.getSession();
         return {
-          id: currentUser.id,
-          email: currentUser.email || email,
-          name: audiusUser.name,
-          avatar: audiusUser.profileImageUrl,
-          provider: 'audius',
-          createdAt: currentUser.created_at,
+          user: {
+            id: currentUser.id,
+            email: currentUser.email || email,
+            name: audiusUser.name,
+            avatar: audiusUser.profileImageUrl,
+            provider: 'audius',
+            createdAt: currentUser.created_at,
+            token: session?.access_token,
+          },
+          session,
         };
       }
 
       // Create new Supabase user with Audius profile
       console.log('📝 Creating new user from Audius profile...');
 
+      const password = this.generateSecurePassword();
       const { data: authData, error: authError } = await supabase.auth.signUp({
         email: email,
-        password: this.generateSecurePassword(),
+        password: password,
         options: {
           data: {
             name: audiusUser.name,
@@ -235,6 +275,8 @@ class AudiusOAuthIntegrationService {
         console.error('Failed to create auth user:', authError);
         return null;
       }
+
+      console.log('✅ Audius user account created in Supabase');
 
       // Add delay to prevent rate limiting
       await this.delay(800);
@@ -261,15 +303,67 @@ class AudiusOAuthIntegrationService {
         console.warn('Profile creation warning:', profileError);
       }
 
-      console.log('✅ Audius user account created in Supabase');
+      // Store password securely for future logins
+      try {
+        await SecureStore.setItemAsync(`audius_password_${authData.user.id}`, password);
+        console.log('💾 Password stored securely for future logins');
+      } catch (error) {
+        console.warn('⚠️ Failed to store password:', error);
+      }
+
+      // Use session from signup if available, otherwise return user without token
+      if (authData.session) {
+        console.log('✅ Session obtained from signup, token length:', authData.session.access_token?.length || 0);
+        return {
+          user: {
+            id: authData.user.id,
+            email: email,
+            name: audiusUser.name,
+            avatar: audiusUser.profileImageUrl,
+            provider: 'audius',
+            createdAt: authData.user.created_at,
+            token: authData.session.access_token,
+          },
+          session: authData.session,
+        };
+      }
+
+      console.log('⚠️ No session from signup, attempting manual sign-in...');
+
+      // Fallback: try to sign in with the created credentials
+      const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
+        email: email,
+        password: password,
+      });
+
+      if (signInError) {
+        console.warn('⚠️ Manual sign-in also failed:', signInError.message);
+        // Return user without token
+        return {
+          user: {
+            id: authData.user.id,
+            email: email,
+            name: audiusUser.name,
+            avatar: audiusUser.profileImageUrl,
+            provider: 'audius',
+            createdAt: authData.user.created_at,
+          },
+        };
+      }
+
+      console.log('✅ Manual sign-in succeeded, token length:', signInData.session?.access_token?.length || 0);
 
       return {
-        id: authData.user.id,
-        email: email,
-        name: audiusUser.name,
-        avatar: audiusUser.profileImageUrl,
-        provider: 'audius',
-        createdAt: authData.user.created_at,
+        user: {
+          id: authData.user.id,
+          email: email,
+          name: audiusUser.name,
+          avatar: audiusUser.profileImageUrl,
+          provider: 'audius',
+          createdAt: authData.user.created_at,
+          token: signInData.session?.access_token,
+        },
+        session: signInData.session,
       };
     } catch (error) {
       console.error('Failed to get or create Audius user:', error);
@@ -409,6 +503,8 @@ class AudiusOAuthIntegrationService {
       }
 
       await SecureStore.deleteItemAsync(`audius_profile_sync_${userId}`);
+      // Also delete stored password
+      await SecureStore.deleteItemAsync(`audius_password_${userId}`).catch(() => {});
       await audiusAuthService.logout();
 
       console.log('✅ Audius account unlinked');

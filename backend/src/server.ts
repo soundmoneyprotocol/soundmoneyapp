@@ -48,7 +48,8 @@ import zeroxRoutes from './routes/zerox';
 import aiTradingRoutes from './routes/aiTrading';
 import solanaActionsRoutes from './routes/solanaActions';
 import orbitFlareTestRoutes from './routes/orbitFlareTest';
-
+import playlistGovernanceRoutes from './routes/playlistGovernance';
+import realmsIntegrationRoutes from './routes/realmsIntegration';
 const app = express();
 const PORT = process.env.PORT || 3001;
 
@@ -123,7 +124,9 @@ app.use('/api/ai-trading', aiTradingRoutes);
 app.use('/api/solana-actions', solanaActionsRoutes);
 // Orbit Flare connection test routes (no auth required - public status)
 app.use('/api/orbit-flare', orbitFlareTestRoutes);
-
+// Playlist Governance routes (requires auth for voting)
+app.use('/api/playlists/governance', authMiddleware, playlistGovernanceRoutes);
+// Realms Integration routes (Solana on-chain governance)napp.use('/api/realms', authMiddleware, realmsIntegrationRoutes);
 // Webhook routes (no auth required)
 app.use('/webhooks', webhookRoutes);
 
@@ -154,7 +157,8 @@ app.listen(PORT, () => {
 🤖 AI Trading:      http://localhost:${PORT}/api/ai-trading
 🔗 Blinks:          http://localhost:${PORT}/api/solana-actions
 🌐 Orbit Flare:     http://localhost:${PORT}/api/orbit-flare
-🏗️  Environment:     ${process.env.NODE_ENV}
+🏛️  Governance:     http://localhost:${PORT}/api/playlists/governance
+🏛️  Realms:          http://localhost:${PORT}/api/realms🏗️  Environment:     ${process.env.NODE_ENV}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   `);
 });
