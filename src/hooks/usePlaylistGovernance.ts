@@ -5,6 +5,7 @@
 
 import { useState, useCallback, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { isDemoMode, generateMockProposals, simulateProposalCreation, simulateVote } from '../utils/mockGovernanceData';
 
 // ============================================
 // Types
@@ -70,19 +71,30 @@ export function usePlaylistGovernance() {
   const [stats, setStats] = useState<GovernanceStats | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [demoMode] = useState(isDemoMode());
 
   const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL || 'http://localhost:3001';
 
   // Debug logging
   useEffect(() => {
-    console.log('🏛️ Governance Hook Initialized:', {
+    const mode = demoMode ? '🎬 DEMO MODE' : 'Production';
+    console.log(`🏛️ Governance Hook Initialized [${mode}]:`, {
       API_BASE_URL,
       hasUser: !!user,
       userId: user?.id,
       hasToken: !!user?.token,
       tokenLength: user?.token?.length || 0,
+      demoMode,
     });
-  }, [API_BASE_URL, user]);
+  }, [API_BASE_URL, user, demoMode]);
+
+  // Load mock proposals on first load in demo mode
+  useEffect(() => {
+    if (demoMode) {
+      console.log('🎬 Loading mock proposals for demo');
+      setProposals(generateMockProposals());
+    }
+  }, [demoMode]);
 
   // ============================================
   // Governance Proposals
@@ -103,6 +115,21 @@ export function usePlaylistGovernance() {
         setLoading(true);
         setError(null);
 
+        // Demo mode: simulate proposal creation
+        if (demoMode) {
+          console.log('🎬 Demo Mode: Creating mock proposal:', config);
+          const mockProposal = await simulateProposalCreation({
+            playlistName: config.playlistName,
+            description: config.description,
+            votingPeriodHours: config.votingPeriodHours,
+          });
+          // Add to proposals list
+          setProposals(prev => [...prev, mockProposal]);
+          console.log('✅ Mock proposal created successfully');
+          return mockProposal;
+        }
+
+        // Production mode: real API call
         const url = `${API_BASE_URL}/api/playlists/governance/create-proposal`;
         console.log('📤 Creating proposal:', { url, config, token: user?.token?.substring(0, 20) + '...' });
 
@@ -135,7 +162,7 @@ export function usePlaylistGovernance() {
         setLoading(false);
       }
     },
-    [user?.token, API_BASE_URL, user?.id]
+    [user?.token, API_BASE_URL, user?.id, demoMode]
   );
 
   const fetchProposals = useCallback(
@@ -147,6 +174,20 @@ export function usePlaylistGovernance() {
         setLoading(true);
         setError(null);
 
+        // Demo mode: return mock proposals
+        if (demoMode) {
+          console.log('🎬 Demo Mode: Fetching mock proposals');
+          const mockProposals = generateMockProposals();
+          if (filters?.state && filters.state !== 'All') {
+            const filtered = mockProposals.filter(p => p.state === filters.state);
+            setProposals(filtered);
+            return filtered;
+          }
+          setProposals(mockProposals);
+          return mockProposals;
+        }
+
+        // Production mode: real API call
         const query = new URLSearchParams();
         if (filters?.state) query.append('state', filters.state);
         if (filters?.limit) query.append('limit', filters.limit.toString());
@@ -200,7 +241,7 @@ export function usePlaylistGovernance() {
         setLoading(false);
       }
     },
-    [user?.token, API_BASE_URL, user?.id]
+    [user?.token, API_BASE_URL, user?.id, demoMode]
   );
 
   const getProposalDetail = useCallback(
@@ -209,6 +250,16 @@ export function usePlaylistGovernance() {
         setLoading(true);
         setError(null);
 
+        // Demo mode: find mock proposal
+        if (demoMode) {
+          console.log('🎬 Demo Mode: Getting mock proposal details');
+          const mockProposals = generateMockProposals();
+          const found = mockProposals.find(p => p.id === proposalId);
+          if (found) return found;
+          throw new Error('Proposal not found');
+        }
+
+        // Production mode: real API call
         const url = `${API_BASE_URL}/api/playlists/governance/${proposalId}`;
         console.log('📤 Getting proposal detail:', { url });
 
@@ -233,7 +284,7 @@ export function usePlaylistGovernance() {
         setLoading(false);
       }
     },
-    [user?.token, API_BASE_URL]
+    [user?.token, API_BASE_URL, demoMode]
   );
 
   // ============================================
@@ -246,6 +297,14 @@ export function usePlaylistGovernance() {
         setLoading(true);
         setError(null);
 
+        // Demo mode: simulate vote
+        if (demoMode) {
+          console.log('🎬 Demo Mode: Submitting mock vote');
+          await simulateVote(proposalId, choice === 'approve' ? 'approve' : 'reject', 1);
+          return { voteId: `vote-${Date.now()}` };
+        }
+
+        // Production mode: real API call
         const url = `${API_BASE_URL}/api/playlists/governance/${proposalId}/vote`;
         console.log('📤 Submitting vote:', { url, choice });
 
@@ -274,12 +333,26 @@ export function usePlaylistGovernance() {
         setLoading(false);
       }
     },
-    [user?.token, API_BASE_URL]
+    [user?.token, API_BASE_URL, demoMode]
   );
 
   const getProposalStats = useCallback(
     async (proposalId: string) => {
       try {
+        if (demoMode) {
+          const mockProposals = generateMockProposals();
+          const proposal = mockProposals.find(p => p.id === proposalId);
+          if (proposal) {
+            return {
+              totalVotes: proposal.totalVotes,
+              approveVotes: proposal.approveVotes,
+              rejectVotes: proposal.rejectVotes,
+              abstainVotes: 0,
+              totalWeight: proposal.totalVotes,
+            };
+          }
+        }
+
         const url = `${API_BASE_URL}/api/playlists/governance/${proposalId}/stats`;
         const response = await fetch(url, {
           headers: {
@@ -299,7 +372,7 @@ export function usePlaylistGovernance() {
         throw err;
       }
     },
-    [user?.token, API_BASE_URL]
+    [user?.token, API_BASE_URL, demoMode]
   );
 
   // ============================================
@@ -311,6 +384,14 @@ export function usePlaylistGovernance() {
       try {
         setLoading(true);
         setError(null);
+
+        if (demoMode) {
+          console.log('🎬 Demo Mode: Initializing mock realm');
+          return {
+            realmAddress: `realm-${Date.now()}`,
+            name: playlistName,
+          };
+        }
 
         const response = await fetch(`${API_BASE_URL}/api/realms/initialize`, {
           method: 'POST',
@@ -336,7 +417,7 @@ export function usePlaylistGovernance() {
         setLoading(false);
       }
     },
-    [user?.token, API_BASE_URL]
+    [user?.token, API_BASE_URL, demoMode]
   );
 
   const createOnChainProposal = useCallback(
@@ -344,6 +425,14 @@ export function usePlaylistGovernance() {
       try {
         setLoading(true);
         setError(null);
+
+        if (demoMode) {
+          console.log('🎬 Demo Mode: Creating mock on-chain proposal');
+          return {
+            address: `proposal-${Date.now()}`,
+            name: proposalName,
+          };
+        }
 
         const response = await fetch(`${API_BASE_URL}/api/realms/proposals/create`, {
           method: 'POST',
@@ -369,7 +458,7 @@ export function usePlaylistGovernance() {
         setLoading(false);
       }
     },
-    [user?.id, user?.token, API_BASE_URL]
+    [user?.id, user?.token, API_BASE_URL, demoMode]
   );
 
   const submitOnChainVote = useCallback(
@@ -377,6 +466,11 @@ export function usePlaylistGovernance() {
       try {
         setLoading(true);
         setError(null);
+
+        if (demoMode) {
+          console.log('🎬 Demo Mode: Submitting mock on-chain vote');
+          return { transactionSignature: `tx-${Date.now()}` };
+        }
 
         const response = await fetch(`${API_BASE_URL}/api/realms/vote`, {
           method: 'POST',
@@ -402,7 +496,7 @@ export function usePlaylistGovernance() {
         setLoading(false);
       }
     },
-    [user?.token, API_BASE_URL]
+    [user?.token, API_BASE_URL, demoMode]
   );
 
   const executeProposal = useCallback(
@@ -410,6 +504,11 @@ export function usePlaylistGovernance() {
       try {
         setLoading(true);
         setError(null);
+
+        if (demoMode) {
+          console.log('🎬 Demo Mode: Executing mock proposal');
+          return { transactionSignature: `tx-${Date.now()}` };
+        }
 
         const response = await fetch(`${API_BASE_URL}/api/realms/execute`, {
           method: 'POST',
@@ -435,7 +534,7 @@ export function usePlaylistGovernance() {
         setLoading(false);
       }
     },
-    [user?.token, API_BASE_URL]
+    [user?.token, API_BASE_URL, demoMode]
   );
 
   // ============================================
@@ -445,6 +544,20 @@ export function usePlaylistGovernance() {
   const fetchVotingPower = useCallback(
     async (playlistId: string) => {
       try {
+        if (demoMode) {
+          const mockPower: VotingPower = {
+            baseVotes: 100,
+            tokenMultiplier: 2.5,
+            totalVotingPower: 250,
+            heldTokens: [
+              { tokenId: 'governance', amount: 100, weight: 1 },
+              { tokenId: 'community', amount: 50, weight: 1.5 },
+            ],
+          };
+          setVotingPower(mockPower);
+          return mockPower;
+        }
+
         const response = await fetch(
           `${API_BASE_URL}/api/playlists/governance/${playlistId}/voting-power`,
           {
@@ -466,12 +579,16 @@ export function usePlaylistGovernance() {
         console.error('Error fetching voting power:', err);
       }
     },
-    [user?.token, API_BASE_URL]
+    [user?.token, API_BASE_URL, demoMode]
   );
 
   const getOnChainVotingPower = useCallback(
     async (wallet: string) => {
       try {
+        if (demoMode) {
+          return { votingPower: 1000, delegatedPower: 500 };
+        }
+
         const response = await fetch(
           `${API_BASE_URL}/api/realms/voting-power/${wallet}`,
           {
@@ -493,7 +610,7 @@ export function usePlaylistGovernance() {
         throw err;
       }
     },
-    [user?.token, API_BASE_URL]
+    [user?.token, API_BASE_URL, demoMode]
   );
 
   return {
@@ -504,6 +621,7 @@ export function usePlaylistGovernance() {
     stats,
     loading,
     error,
+    demoMode,
 
     // Governance proposals
     createProposal,

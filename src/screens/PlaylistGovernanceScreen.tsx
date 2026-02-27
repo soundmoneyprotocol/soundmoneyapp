@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { usePlaylistGovernance } from '../hooks/usePlaylistGovernance';
+import ProposalSuccessModal from '../components/ProposalSuccessModal';
 import {
   ProposalCard,
   VotingModal,
@@ -38,6 +39,7 @@ export const PlaylistGovernanceScreen: React.FC<PlaylistGovernanceScreenProps> =
     votingPower,
     loading,
     error,
+    demoMode,
     fetchProposals,
     getProposalDetail,
     submitVote,
@@ -48,6 +50,20 @@ export const PlaylistGovernanceScreen: React.FC<PlaylistGovernanceScreenProps> =
   const [votingModalVisible, setVotingModalVisible] = useState(false);
   const [filter, setFilter] = useState<'All' | 'Voting' | 'Approved' | 'Rejected'>('All');
   const [stats, setStats] = useState<any>(null);
+  const [successModalVisible, setSuccessModalVisible] = useState(false);
+  const [successProposalName, setSuccessProposalName] = useState('');
+
+  // Listen for successful proposal creation via route params
+  useEffect(() => {
+    if (route?.params?.proposalCreated) {
+      setSuccessProposalName(route.params.proposalName || 'Proposal');
+      setSuccessModalVisible(true);
+      // Clear the params
+      navigation.setParams({ proposalCreated: false, proposalName: '' });
+      // Reload proposals
+      loadProposals();
+    }
+  }, [route?.params?.proposalCreated]);
 
   // Load proposals on screen focus
   useFocusEffect(
@@ -110,9 +126,16 @@ export const PlaylistGovernanceScreen: React.FC<PlaylistGovernanceScreenProps> =
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
-        {/* Header */}
+        {/* Header with Demo Mode Indicator */}
         <View style={styles.header}>
-          <Text style={styles.title}>🏛️ Governance</Text>
+          <View style={styles.headerTop}>
+            <Text style={styles.title}>🏛️ Governance</Text>
+            {demoMode && (
+              <View style={styles.demoBadge}>
+                <Text style={styles.demoBadgeText}>🎬 DEMO</Text>
+              </View>
+            )}
+          </View>
           <Text style={styles.subtitle}>Vote on playlist proposals</Text>
         </View>
 
@@ -186,6 +209,14 @@ export const PlaylistGovernanceScreen: React.FC<PlaylistGovernanceScreenProps> =
         </TouchableOpacity>
       </ScrollView>
 
+      {/* Success Modal */}
+      <ProposalSuccessModal
+        visible={successModalVisible}
+        playlistName={successProposalName}
+        onClose={() => setSuccessModalVisible(false)}
+        isDemoMode={demoMode}
+      />
+
       {/* Voting Modal */}
       {selectedProposal && (
         <VotingModal
@@ -243,10 +274,31 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
   },
 
+  headerTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+
   title: {
     fontSize: 24,
     fontWeight: '700',
-    marginBottom: 4,
+  },
+
+  demoBadge: {
+    backgroundColor: '#E8F5E9',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#4CAF50',
+  },
+
+  demoBadgeText: {
+    color: '#2E7D32',
+    fontSize: 11,
+    fontWeight: '700',
   },
 
   subtitle: {

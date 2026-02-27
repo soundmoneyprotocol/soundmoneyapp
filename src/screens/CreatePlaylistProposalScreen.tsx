@@ -25,7 +25,7 @@ interface CreatePlaylistProposalScreenProps {
 export const CreatePlaylistProposalScreen: React.FC<CreatePlaylistProposalScreenProps> = ({
   navigation,
 }) => {
-  const { createProposal, initializeRealm, loading } = usePlaylistGovernance();
+  const { createProposal, initializeRealm, loading, demoMode } = usePlaylistGovernance();
 
   const [step, setStep] = useState<'basic' | 'governance' | 'confirm'>('basic');
   const [formData, setFormData] = useState({
@@ -74,14 +74,11 @@ export const CreatePlaylistProposalScreen: React.FC<CreatePlaylistProposalScreen
         autoRanking: formData.autoRanking,
       });
 
-      Alert.alert('Success', 'Proposal created successfully!', [
-        {
-          text: 'OK',
-          onPress: () => {
-            navigation.goBack();
-          },
-        },
-      ]);
+      // Navigate back and pass the proposal details
+      navigation.navigate('PlaylistGovernance', {
+        proposalCreated: true,
+        proposalName: formData.playlistName,
+      });
     } catch (error) {
       Alert.alert('Error', error instanceof Error ? error.message : 'Failed to create proposal');
     }
@@ -106,6 +103,15 @@ export const CreatePlaylistProposalScreen: React.FC<CreatePlaylistProposalScreen
       </View>
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+        {/* Demo Mode Indicator */}
+        {demoMode && (
+          <View style={styles.demoBanner}>
+            <Text style={styles.demoBannerText}>
+              🎬 Demo Mode - This proposal will be simulated
+            </Text>
+          </View>
+        )}
+
         {/* Step Indicator */}
         <View style={styles.stepIndicator}>
           <StepDot active={step === 'basic' || step === 'governance' || step === 'confirm'} number={1} label="Basic Info" />
@@ -243,7 +249,9 @@ export const CreatePlaylistProposalScreen: React.FC<CreatePlaylistProposalScreen
             <View style={styles.infoBox}>
               <Text style={styles.infoTitle}>📋 What happens next?</Text>
               <Text style={styles.infoText}>
-                Your proposal will be created on the Solana blockchain. Community members with BEZY tokens will be able to vote on playlists and track inclusion.
+                {demoMode
+                  ? 'Your proposal will be simulated and you\'ll see it in the governance list immediately.'
+                  : 'Your proposal will be created on the Solana blockchain. Community members with BEZY tokens will be able to vote on playlists and track inclusion.'}
               </Text>
             </View>
           </View>
@@ -380,6 +388,22 @@ const styles = StyleSheet.create({
   content: {
     flex: 1,
     padding: 16,
+  },
+
+  demoBanner: {
+    backgroundColor: '#E8F5E9',
+    borderLeftWidth: 4,
+    borderLeftColor: '#4CAF50',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 6,
+    marginBottom: 16,
+  },
+
+  demoBannerText: {
+    color: '#2E7D32',
+    fontSize: 13,
+    fontWeight: '600',
   },
 
   stepIndicator: {
