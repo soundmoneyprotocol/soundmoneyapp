@@ -69,49 +69,79 @@ export const AudiusPlaylistCard: React.FC<AudiusPlaylistCardProps> = ({
       }
 
       const data = await response.json();
-      console.log('📊 API Response:', JSON.stringify(data, null, 2));
+      console.log('📊 API Response data array length:', data.data?.length);
 
-      // Handle API response structure - data.data could be array or object
-      const playlistData = Array.isArray(data.data) ? data.data[0] : data.data;
-
-      if (!playlistData) {
+      // The API returns an array with track objects followed by the playlist object
+      if (!Array.isArray(data.data) || data.data.length === 0) {
         throw new Error('Invalid playlist data structure');
       }
 
-      // Extract user info - handle both direct user object and nested structures
-      const user = playlistData.user;
+      // Find the playlist object (it has playlist_contents and track_count)
+      const playlistMetadata = data.data.find(
+        (item: any) => item.playlist_contents && item.track_count !== undefined
+      );
+
+      if (!playlistMetadata) {
+        throw new Error('Playlist metadata not found in response');
+      }
+
+      console.log('✅ Found playlist metadata:', playlistMetadata.name);
+
+      // Create a map of track IDs to track objects for quick lookup
+      const tracksMap = new Map<string, any>();
+      data.data.forEach((item: any) => {
+        if (item.id && item.title) {
+          tracksMap.set(item.id, item);
+          console.log(`📝 Indexed track: ${item.id} - ${item.title}`);
+        }
+      });
+
+      console.log(`📊 Total tracks in response: ${tracksMap.size}`);
+
+      // Map playlist_contents (which just have track IDs) to full track objects
+      const tracks: Track[] = [];
+      if (playlistMetadata.playlist_contents && Array.isArray(playlistMetadata.playlist_contents)) {
+        playlistMetadata.playlist_contents.forEach((contentItem: any) => {
+          const trackId = contentItem.track_id;
+          const fullTrack = tracksMap.get(trackId);
+
+          if (fullTrack) {
+            tracks.push({
+              key: fullTrack.id,
+              metadata: {
+                title: fullTrack.title || 'Unknown',
+                artist: fullTrack.user?.handle || fullTrack.user?.username || 'Unknown Artist',
+              },
+            });
+            console.log(`✨ Matched: ${trackId} -> ${fullTrack.title}`);
+          } else {
+            console.warn(`⚠️ Track ${trackId} not found in response`);
+          }
+        });
+      }
+
+      console.log(`🎵 Successfully mapped ${tracks.length} tracks`);
+
+      // Extract user info
+      const user = playlistMetadata.user;
       if (!user) {
         throw new Error('User information not found in playlist data');
       }
 
-      // Extract playlist contents - may be array or need separate fetch
-      const tracks = (playlistData.playlist_contents || []).map((item: any) => {
-        const track = item.track || item;
-        return {
-          key: track.id,
-          metadata: {
-            title: track.title || 'Unknown',
-            artist: track.user?.handle || track.user?.username || 'Unknown Artist',
-          },
-        };
-      });
-
-      console.log(`📈 Extracted ${tracks.length} tracks from playlist_contents`);
-
       const playlist: PlaylistData = {
-        id: playlistData.id,
-        name: playlistData.name,
-        description: playlistData.description || '',
+        id: playlistMetadata.id,
+        name: playlistMetadata.name || 'Untitled Playlist',
+        description: playlistMetadata.description || '',
         playlistOwnerHandle: user.handle || user.username || 'Unknown',
         playlistOwnerId: user.id,
-        trackCount: playlistData.track_count || tracks.length || 0,
-        coverArtUrl: playlistData.artwork?.['480x480'] || playlistData.artwork?.['1000x1000'],
-        permalink: playlistData.permalink || '',
+        trackCount: tracks.length,
+        coverArtUrl: playlistMetadata.artwork?.['480x480'] || playlistMetadata.artwork?.['1000x1000'],
+        permalink: playlistMetadata.permalink || '',
         playlistContents: tracks,
       };
 
       setPlaylist(playlist);
-      console.log(`✅ Playlist loaded: ${playlist.name} with ${tracks.length} tracks`);
+      console.log(`✅ Playlist loaded: "${playlist.name}" with ${tracks.length} tracks`);
 
       if (onPlaylistLoad) {
         onPlaylistLoad(playlist);
@@ -214,7 +244,7 @@ export const AudiusPlaylistCard: React.FC<AudiusPlaylistCardProps> = ({
           >
             {playlist.playlistContents.slice(0, 5).map((track, index) => (
               <View
-                key={track.key}
+                key={`${track.key}-${index}`}
                 style={[styles.trackItem, { borderBottomColor: colors.border.primary }]}
               >
                 <Text style={[styles.trackNumber, { color: colors.text.secondary }]}>
