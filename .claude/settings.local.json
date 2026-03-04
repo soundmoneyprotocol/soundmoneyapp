@@ -86,7 +86,25 @@
       "WebFetch(domain:docs.0x.org)",
       "WebFetch(domain:docs.realms.today)",
       "Bash(npx ts-node:*)",
+<<<<<<< HEAD
       "Bash(tail:*)"
+=======
+      "Bash(tail:*)",
+      "Bash(git log:*)",
+      "Bash(perl:*)",
+      "WebFetch(domain:docs.uniswap.org)",
+      "WebFetch(domain:blog.uniswap.org)",
+      "Bash(npx tsc:*)",
+      "Bash(which anchor:*)",
+      "Bash(grep error\\\\[:*)",
+      "WebFetch(domain:push.org)",
+      "WebFetch(domain:comms.push.org)",
+      "Bash(test:*)",
+      "Bash(npm run:*)",
+      "Bash(ls:*)",
+      "WebFetch(domain:docs.google.com)",
+      "WebFetch(domain:doc-0k-6g-sheets.googleusercontent.com)"
+>>>>>>> 3dd6857 (Implement comprehensive Universal Tipping system for cross-chain streamer payments)
     ],
     "deny": [],
     "ask": []
