@@ -1,6 +1,7 @@
 {
   "cli": {
-    "version": ">= 5.0.0"
+    "version": ">= 18.0.0",
+    "appVersionSource": "remote"
   },
   "build": {
     "development": {
@@ -14,7 +15,7 @@
         "gradleCommand": "./gradlew assembleRelease"
       },
       "ios": {
-        "buildType": "simulator"
+        "simulator": true
       }
     },
     "production": {
@@ -22,39 +23,16 @@
       "android": {
         "buildType": "apk",
         "gradleCommand": "./gradlew bundleRelease"
-      },
-      "ios": {
-        "buildType": "archive"
       }
     },
     "dapp-store": {
       "distribution": "internal",
       "android": {
         "buildType": "apk",
-        "gradleCommand": "./gradlew assembleRelease",
-        "withoutCredentials": false,
-        "applicationIdSuffix": ""
-      },
-      "ios": {
-        "buildType": "archive"
+        "gradleCommand": "./gradlew assembleRelease"
       },
       "env": {
         "EXPO_USE_EAS_BUILD": "1"
-      }
-    },
-    "saga-store": {
-      "distribution": "internal",
-      "android": {
-        "buildType": "apk",
-        "gradleCommand": "./gradlew assembleRelease",
-        "image": "latest",
-        "withoutCredentials": false,
-        "applicationIdSuffix": ""
-      },
-      "env": {
-        "EXPO_USE_EAS_BUILD": "1",
-        "EXPO_ANDROID_KEYSTORE_PASSWORD": "$ANDROID_KEYSTORE_PASSWORD",
-        "EXPO_ANDROID_KEY_PASSWORD": "$ANDROID_KEY_PASSWORD"
       }
     }
   },
@@ -62,12 +40,6 @@
     "production": {
       "android": {
         "serviceAccountKeyPath": "./path/to/service-account-key.json",
-        "track": "internal"
-      }
-    },
-    "dapp-store": {
-      "android": {
-        "serviceAccountKeyPath": "./path/to/dapp-store-service-account.json",
         "track": "internal"
       }
     }

@@ -6,6 +6,8 @@ import { useNavigation } from '@react-navigation/native';
 import { colors, typography } from '../theme/colors';
 import { SubscribeScreen } from '../screens/SubscribeScreen';
 import { NewCoinScreen } from '../screens/NewCoinScreen';
+import { CoinsMarketScreen } from '../screens/CoinsMarketScreen';
+import { ArtistCoinScreen } from '../screens/ArtistCoinScreen';
 import { BezyScreen } from '../screens/BezyScreen';
 import { SupportScreen } from '../screens/SupportScreen';
 import { MoreScreen } from '../screens/MoreScreen';
@@ -77,6 +79,16 @@ const SupportStack = () => {
   );
 };
 
+const CoinsStack = () => {
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="CoinsMarket" component={CoinsMarketScreen} />
+      <Stack.Screen name="ArtistCoin" component={ArtistCoinScreen} />
+      <Stack.Screen name="NewCoin" component={NewCoinScreen} />
+    </Stack.Navigator>
+  );
+};
+
 const AppNavigatorContent = () => {
   const navigation = useNavigation<any>();
 
@@ -132,6 +144,15 @@ const AppNavigatorContent = () => {
         options={{
           tabBarIcon: ({ color }) => (
             <TabIcon emoji="₿" color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="Coins"
+        component={CoinsStack}
+        options={{
+          tabBarIcon: ({ color }) => (
+            <TabIcon emoji="🪙" color={color} />
           ),
         }}
       />

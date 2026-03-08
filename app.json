@@ -54,7 +54,7 @@
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
       "scheme": "soundmoney",
-      "package": "com.soundmoneyprotocol.soundmoney",
+      "package": "com.t10labssorganization.soundmoneyapp",
       "versionCode": 1,
       "playMarketMetadata": {
         "releaseStatus": "alpha"
@@ -66,8 +66,9 @@
     },
     "extra": {
       "eas": {
-        "projectId": "soundmoney-project"
+        "projectId": "996d9649-e138-4ab0-a0a7-f2a7ef39b424"
       }
-    }
+    },
+    "owner": "t10labs"
   }
 }
