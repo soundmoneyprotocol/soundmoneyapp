@@ -19,6 +19,22 @@
         {
           "nativeRedirectAndroidScheme": "soundmoney"
         }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "kotlinVersion": "1.9.24",
+            "compileSdkVersion": 35,
+            "targetSdkVersion": 35,
+            "minSdkVersion": 24,
+            "extraMavenRepos": [],
+            "gradleProperties": {
+              "org.gradle.jvmargs": "-Xmx4096m -XX:MaxMetaspaceSize=512m",
+              "reactNativeArchitectures": "arm64-v8a"
+            }
+          }
+        }
       ]
     ],
     "deepLinking": {
