@@ -20,6 +20,7 @@
           "nativeRedirectAndroidScheme": "soundmoney"
         }
       ],
+      "./plugins/withGradleJvmArgs",
       [
         "expo-build-properties",
         {
@@ -28,11 +29,7 @@
             "compileSdkVersion": 35,
             "targetSdkVersion": 35,
             "minSdkVersion": 24,
-            "extraMavenRepos": [],
-            "gradleProperties": {
-              "org.gradle.jvmargs": "-Xmx4096m -XX:MaxMetaspaceSize=512m",
-              "reactNativeArchitectures": "arm64-v8a"
-            }
+            "buildArchs": ["arm64-v8a"]
           }
         }
       ]
