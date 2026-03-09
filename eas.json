@@ -11,8 +11,7 @@
     "preview": {
       "distribution": "internal",
       "android": {
-        "buildType": "apk",
-        "gradleCommand": "./gradlew assembleRelease"
+        "buildType": "apk"
       },
       "ios": {
         "simulator": true
@@ -21,18 +20,13 @@
     "production": {
       "distribution": "store",
       "android": {
-        "buildType": "apk",
-        "gradleCommand": "./gradlew bundleRelease"
+        "buildType": "app-bundle"
       }
     },
     "dapp-store": {
       "distribution": "internal",
       "android": {
-        "buildType": "apk",
-        "gradleCommand": "./gradlew assembleRelease"
-      },
-      "env": {
-        "EXPO_USE_EAS_BUILD": "1"
+        "buildType": "apk"
       }
     }
   },
