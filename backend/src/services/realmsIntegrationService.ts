@@ -27,8 +27,8 @@ const SOLANA_RPC_URL = process.env.SOLANA_RPC_URL || 'https://api.devnet.solana.
 const SOLANA_CLUSTER = process.env.SOLANA_CLUSTER || 'devnet';
 
 // Solana Realms Program IDs
-const REALMS_PROGRAM_ID = new PublicKey('GovER5Ltp8kk5GEenMYYUqJ76zWLkMU54KPRm06KX98F');
-const TOKEN_METADATA_PROGRAM_ID = new PublicKey('metaqbxxUerdq8pPCLPEL0SmVK1QrG5gamVvstZLvq');
+const REALMS_PROGRAM_ID = new PublicKey('GovER5Lthms3bLBqWub97yVrMmEogzX7xNjdXpPPCVZw');
+// TOKEN_METADATA_PROGRAM_ID not currently used
 
 // BEZY Token Configuration
 const BEZY_MINT = process.env.BEZY_SOLANA_MINT || '846HrwHruEsGqQ23Uf8REPvhX9en2vByGadkJameQksV';

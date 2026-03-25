@@ -19,7 +19,7 @@
     "set-priority": "dapp-store set-priority"
   },
   "devDependencies": {
-    "@solana-mobile/dapp-store": "^0.2.0"
+    "@solana-mobile/dapp-store-cli": "latest"
   },
   "optionalDependencies": {
     "ffmpeg-static": "^5.2.0"

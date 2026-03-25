@@ -38,7 +38,7 @@ SoundCloud OAuth 2.1 requires:
      - Redirect URI (add multiple):
        - Development: `http://localhost:8082/api/oauth/soundcloud/callback`
        - Testing: `https://sound-money-backend.loca.lt/api/oauth/soundcloud/callback`
-       - Production: `https://api.soundmoneyprotocol.xyz/api/oauth/soundcloud/callback`
+       - Production: `https://os.soundmoneyprotocol.xyz/api/oauth/soundcloud/callback`
        - Mobile: `soundmoney://oauth/soundcloud/callback` (custom scheme)
 
 3. **Accept Terms**
@@ -63,7 +63,7 @@ SOUNDCLOUD_CLIENT_SECRET=s0BBjPTI8w52q3vTUFuxeAX7Q5xaV8xz
 
 # Redirect URIs - Register ALL these in SoundCloud app settings
 SOUNDCLOUD_REDIRECT_URI=http://localhost:8082/api/oauth/soundcloud/callback
-SOUNDCLOUD_REDIRECT_URI_PROD=https://api.soundmoneyprotocol.xyz/api/oauth/soundcloud/callback
+SOUNDCLOUD_REDIRECT_URI_PROD=https://os.soundmoneyprotocol.xyz/api/oauth/soundcloud/callback
 SOUNDCLOUD_REDIRECT_URI_TUNNEL=https://sound-money-backend.loca.lt/api/oauth/soundcloud/callback
 SOUNDCLOUD_REDIRECT_URI_MOBILE=soundmoney://oauth/soundcloud/callback
 
@@ -183,7 +183,7 @@ http://localhost:8082/api/oauth/soundcloud/callback
 
 ### Production
 ```
-https://api.soundmoneyprotocol.xyz/api/oauth/soundcloud/callback
+https://os.soundmoneyprotocol.xyz/api/oauth/soundcloud/callback
 ```
 
 ### Mobile Deep Linking

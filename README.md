@@ -162,7 +162,7 @@ npm start -- --tunnel
 https://sound-money-backend.loca.lt/api/oauth/soundcloud/callback
 
 # Production redirect URI
-https://api.soundmoneyprotocol.xyz/api/oauth/soundcloud/callback
+https://os.soundmoneyprotocol.xyz/api/oauth/soundcloud/callback
 
 # Start localtunnel for development
 npx localtunnel --port 8082 --subdomain sound-money-backend

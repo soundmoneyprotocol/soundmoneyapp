@@ -227,7 +227,7 @@ When ready for production:
 
 1. Update redirect URI in `backend/.env`:
    ```bash
-   SOUNDCLOUD_REDIRECT_URI=https://api.soundmoneyprotocol.xyz/api/oauth/soundcloud/callback
+   SOUNDCLOUD_REDIRECT_URI=https://os.soundmoneyprotocol.xyz/api/oauth/soundcloud/callback
    ```
 
 2. Register new redirect URI in SoundCloud app settings

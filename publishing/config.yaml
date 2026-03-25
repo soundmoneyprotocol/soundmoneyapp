@@ -1,0 +1,57 @@
+publisher:
+  name: SoundMoney Protocol
+  website: https://soundmoneyprotocol.xyz
+  email: support@soundmoneyprotocol.xyz
+  support_email: support@soundmoneyprotocol.xyz
+app:
+  name: SoundMoney
+  address: 49fP1SkLdaiWu9V6prDvnwrwejQ5K9CnGfFvVkAd2Gfn
+  android_package: com.t10labssorganization.soundmoneyapp
+  urls:
+    license_url: https://soundmoneyprotocol.xyz/terms
+    copyright_url: https://soundmoneyprotocol.xyz/terms
+    privacy_policy_url: https://soundmoneyprotocol.xyz/privacy
+    website: https://soundmoneyprotocol.xyz
+  media:
+    - purpose: icon
+      uri: icon-512.png
+release:
+  address: 42urgwWS6S9jpuryrumNut9a7DD1fbjZmDixX7QbuJmd
+  media:
+    - purpose: icon
+      uri: icon-512.png
+    - purpose: banner
+      uri: banner-1200x600.png
+    - purpose: screenshot
+      uri: content/screenshots/screenshot1.png
+    - purpose: screenshot
+      uri: content/screenshots/screenshot2.png
+    - purpose: screenshot
+      uri: content/screenshots/screenshot3.png
+    - purpose: screenshot
+      uri: content/screenshots/screenshot4.png
+  files:
+    - purpose: install
+      uri: apk/soundmoney-dapp-store.apk
+  catalog:
+    en-US:
+      name: SoundMoney
+      short_description: Music streaming on Solana
+      long_description: |
+        SoundMoney transforms music streaming into a direct economic relationship between creators and listeners. Powered by Solana's blockchain technology, every stream generates immediate payments — no intermediaries, no delays.
+        Stream music from Audius, tip artists directly, purchase tracks with instant ownership, and earn BZY tokens as a listener. Creators get paid in real time with transparent on-chain records.
+        Built for Solana Mobile — native wallet integration with Phantom and Mobile Wallet Adapter for seamless in-app transactions.
+      new_in_version: |
+        Initial release — music streaming with direct creator monetization, BZY token rewards, Audius integration, and Solana wallet support.
+      saga_features: |
+        Native Solana Mobile Wallet Adapter support for one-tap transaction signing. Optimized for Saga and Seeker devices.
+  android_details:
+    locales:
+      - en-US
+solana_mobile_dapp_publisher_portal:
+  google_store_package: ''
+  testing_instructions: |
+    1. Open the app and tap "Connect Wallet" to link your Solana wallet. 2. Browse the music feed to discover tracks. 3. Tap a track to stream — playback starts immediately. 4. Tap the tip button on any artist profile to send a BZY tip. 5. Visit the Dashboard tab to view your earnings and BZY balance. No special test account required — devnet mode is active by default.
+  alpha_testers: []
+lastUpdatedVersionOnStore:
+  address: 42urgwWS6S9jpuryrumNut9a7DD1fbjZmDixX7QbuJmd
